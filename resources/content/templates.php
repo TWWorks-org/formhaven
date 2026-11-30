@@ -62,4 +62,63 @@ return [
         ],
     ],
 
+    'quote-request-form' => (function () {
+        $p = config('billing.per_form');
+        $recipients = \App\Models\FormRecipient::MAX_PER_FORM;
+
+        return [
+            'name' => 'Quote request form',
+            'title' => 'Quote request form template in HTML for client sites',
+            'description' => 'A copy-paste HTML quote request form with service, budget and timeline. Every request is stored in the EU and emailed to you, your client or both.',
+            'h1' => 'Quote request form that emails you and your client',
+            'intro' => 'It asks who the customer is, what they need, a rough budget and a start date, so the business can price the job before it calls back. Paste it into the client\'s site and each request lands in their inbox, yours, or both, with Reply going to the customer.',
+            'card' => 'Service, budget, timeline and the job',
+            'notice' => null,
+            'submit' => 'Request a quote',
+            'hidden' => [
+                ['_subject', 'New quote request'],
+                ['_next', '/thanks'],
+            ],
+            'fields' => [
+                ['name', 'Your name', 'text', true],
+                ['email', 'Your email', 'email', true],
+                ['phone', 'Phone (optional)', 'tel', false],
+                ['company', 'Company (optional)', 'text', false],
+                ['service', 'What do you need?', 'select', true, ['New project', 'Repair or maintenance', 'Advice or a site visit', 'Something else']],
+                ['budget', 'Budget in euros (optional)', 'select', false, ['Under 1,000', '1,000 to 5,000', '5,000 to 15,000', 'Over 15,000', 'Not sure yet']],
+                ['timeline', 'Start date (optional)', 'select', false, ['As soon as possible', 'Within a month', 'In 1 to 3 months', 'No fixed date']],
+                ['details', 'Describe the job', 'textarea', true],
+            ],
+            'footnote' => ['We use these details only to answer your request.', 'How we handle your data'],
+            'field_notes' => [
+                ['Name and email', 'Required. The field is named email, so pressing Reply on the request answers the customer. If the site already uses that name for something else, call it _replyto instead.'],
+                ['Phone and company', 'Optional. Keep phone for a business that calls back rather than emails. Make company required only if the client quotes businesses alone. Each extra required field is one more reason to give up.'],
+                ['What do you need?', 'Required. Rewrite this list for each client with their own four or five services, and whoever reads the request knows who should answer before opening it.'],
+                ['Budget and start date', 'Ranges, so the customer answers in one click and the business can tell a small job from a big one. Cut the budget for work that is only priced after a visit.'],
+                ['Describe the job', 'Required. This is where sizes, the address of the job and a link to photos go. Up to '.number_format(\App\Actions\ReceiveSubmission::MAX_VALUE_LENGTH).' characters are kept, and a request with more than '.\App\Actions\ReceiveSubmission::MAX_LINKS.' links goes to spam.'],
+                ['The hidden fields', '_subject puts New quote request in the email subject, so requests stand out from other mail. _next sends the customer to the /thanks page on the client\'s site; leave it out and they see our thank-you page, with a link back.'],
+            ],
+            'variations' => [
+                ['For trades that visit first', 'Drop budget and start date, and add an input named postcode. The business sees at once whether the job is in its area.'],
+                ['For studios and agencies', 'Make company required and add an input named website with type url for the customer\'s current site. Set the budget ranges to what the studio really charges.'],
+                ['One form for every service page', 'Put the same form on each service page and mark that page\'s service as selected in the list. Every request arrives on one form, which is one form on your bill.'],
+            ],
+            'setup' => [
+                'heading' => 'Put it live on a client site',
+                'items' => [
+                    ['Send the requests to your client', 'Add up to '.$recipients.' addresses besides yours, such as your client\'s. Each one confirms by a link we email them. Their copies show your sender name and no FormHaven branding, and you can stop your own copy once they have confirmed.', ['Send to several addresses', 'guides.show', 'send-form-submissions-to-multiple-emails']],
+                    ['Add the privacy paragraph', 'A quote form collects names, email addresses and phone numbers, so the client\'s privacy policy needs a paragraph about it. Each form in your dashboard gives you one, in English, Dutch or German, filled in from that form\'s own settings. Point the link above the button at that page.', ['The privacy paragraph', 'guides.show', 'contact-form-privacy-policy']],
+                    ['One form per client site', 'You pay '.\App\Support\Bill::format($p['monthly_eur']).' per form a month for the first '.$p['full_price_forms'].' forms and '.\App\Support\Bill::format($p['lower_monthly_eur']).' from the '.\App\Support\Bill::firstLowerForm().', with '.$p['min_forms'].' forms as the smallest bill. Extra recipients come with every form at no extra cost.', ['See pricing', 'pricing', null]],
+                ],
+            ],
+            'faq' => [
+                ['How do customers send photos of the job?', 'By email, once the business replies. FormHaven takes text fields only, so this form asks for a description, and the reply asks for photos. A link to a shared album in the description works too.'],
+                ['Who gets each request?', 'You, until your client presses the link in their confirmation email. From then on they get every request too, and you choose whether you keep your own copy. In every copy, Reply goes to the customer.'],
+                ['Can the thank-you page be on the client\'s site?', 'Yes. The hidden _next field sends the customer to /thanks on the site the form was sent from. Only pages on that site, or on the site saved in the form\'s settings, are accepted. A thank-you page saved in the settings wins over _next.'],
+                ['How long are requests kept?', \App\Models\Form::DEFAULT_RETENTION_DAYS.' days unless you change it. Set any number from 1 to 365 days per form, or keep nothing, so each request is deleted as soon as its emails are sent.'],
+                ['What stops spam on a quote form?', 'The hidden _gotcha field catches the bots that fill in every input. Requests with more than '.\App\Actions\ReceiveSubmission::MAX_LINKS.' links go to spam too. If spam still gets through, add your own spam words, list the client\'s site so copies of the form elsewhere go to spam, or turn on the invisible bot check. Spam is never emailed to you or your client.'],
+            ],
+        ];
+    })(),
+
 ];

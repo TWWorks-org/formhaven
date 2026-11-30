@@ -23,19 +23,27 @@ class WebhookTarget
 
     private const OWN_SERVER = 'The webhook address points to FormHaven\'s own server. Use the address of the service that should receive the submissions.';
 
+    /** The same refusal for a form's alert address, which receives alerts, not submissions. */
+    private const OWN_SERVER_ALERT = 'The alert address points to FormHaven\'s own server. Use the address of the service that should receive the alerts.';
+
     public function __construct(public readonly string $url, public readonly string $host, public readonly int $port, public readonly string $ip) {}
 
-    /** @throws InvalidArgumentException with a sentence the owner can act on */
-    public static function check(string $url): self
+    /**
+     * @param  string  $what  'webhook' or 'alert': which address the owner's sentence names
+     *
+     * @throws InvalidArgumentException with a sentence the owner can act on
+     */
+    public static function check(string $url, string $what = 'webhook'): self
     {
+        $ownServer = $what === 'alert' ? self::OWN_SERVER_ALERT : self::OWN_SERVER;
         $parts = parse_url($url);
 
         if ($parts === false || ($parts['scheme'] ?? null) !== 'https' || ! isset($parts['host']) || preg_match('/[\\\\\s\x00-\x1f\x7f]/', $url)) {
-            throw new InvalidArgumentException('The webhook address must be a full https:// URL.');
+            throw new InvalidArgumentException("The {$what} address must be a full https:// URL.");
         }
 
         if (isset($parts['user']) || isset($parts['pass'])) {
-            throw new InvalidArgumentException('Put credentials for the webhook in its path or query, not before the host.');
+            throw new InvalidArgumentException("Put credentials for the {$what} address in its path or query, not before the host.");
         }
 
         $host = strtolower(trim($parts['host'], '[]'));
@@ -44,24 +52,24 @@ class WebhookTarget
         // Only plain ASCII names with no trailing dot: the name we check and pin must be the
         // exact name curl looks up, or curl resolves it again on its own and the check is moot.
         if (! $isIp && ! preg_match('/^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/', $host)) {
-            throw new InvalidArgumentException('The webhook host name is not valid. Use a plain ASCII host name (for an international domain, its xn-- form) without a trailing dot.');
+            throw new InvalidArgumentException("The {$what} host name is not valid. Use a plain ASCII host name (for an international domain, its xn-- form) without a trailing dot.");
         }
 
         // Our own host and its subdomains, by name: behind a proxy the name does not resolve to the box.
         $appHost = self::appHost();
         if ($appHost !== '' && ($host === $appHost || str_ends_with($host, '.'.$appHost))) {
-            throw new InvalidArgumentException(self::OWN_SERVER);
+            throw new InvalidArgumentException($ownServer);
         }
 
         $ips = $isIp ? [$host] : (self::$resolver ?? self::dns(...))($host);
 
         if ($ips === []) {
-            throw new InvalidArgumentException("The webhook host {$host} could not be found.");
+            throw new InvalidArgumentException("The {$what} host {$host} could not be found.");
         }
 
         foreach ($ips as $ip) {
             if (! self::isPublic($ip)) {
-                throw new InvalidArgumentException('The webhook address points to a private or local network. Use a public https:// URL.');
+                throw new InvalidArgumentException("The {$what} address points to a private or local network. Use a public https:// URL.");
             }
         }
 
@@ -69,7 +77,7 @@ class WebhookTarget
         // itself (a form's webhook posting to another form's address, or to the box's other sites).
         $own = self::ownAddresses();
         if (array_filter($ips, fn ($ip) => self::inAny($ip, $own))) {
-            throw new InvalidArgumentException(self::OWN_SERVER);
+            throw new InvalidArgumentException($ownServer);
         }
 
         return new self($url, $host, (int) ($parts['port'] ?? 443), $ips[0]);

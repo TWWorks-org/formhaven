@@ -16,7 +16,8 @@ return new class extends Migration
         });
 
         // Set directly: saveQuietly() skips the saving hook that fills it, and save() writes nothing unchanged.
-        Submission::query()->eachById(fn (Submission $submission) => $submission->newQuery()->whereKey($submission->id)
+        // Without the model's scopes: the column they read is added by a later migration.
+        Submission::withoutGlobalScopes()->eachById(fn (Submission $submission) => $submission->newQueryWithoutScopes()->whereKey($submission->id)
             ->update(['search_text' => Submission::searchable(collect($submission->data)->flatten()->implode("\n"))]));
     }
 

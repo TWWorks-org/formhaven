@@ -19,7 +19,7 @@ class Form extends Model
     /** Must equal the retention_days column default in database/migrations/2026_10_27_000001_create_forms_and_submissions_tables.php. */
     public const DEFAULT_RETENTION_DAYS = 30;
 
-    protected $fillable = ['name', 'site_url', 'redirect_url', 'retention_days', 'store_submissions', 'webhook_url', 'notify_owner', 'sender_name', 'allowed_domains', 'bot_check', 'spam_words', 'recipients_can_view', 'recipients_weekly_summary'];
+    protected $fillable = ['name', 'site_url', 'redirect_url', 'retention_days', 'store_submissions', 'webhook_url', 'alert_url', 'notify_owner', 'sender_name', 'allowed_domains', 'bot_check', 'spam_words', 'recipients_can_view', 'recipients_weekly_summary'];
 
     /** The columns' defaults, so a form made in memory does not read as "store nothing" or "mail nobody" before it is reloaded. */
     protected $attributes = ['retention_days' => self::DEFAULT_RETENTION_DAYS, 'store_submissions' => true, 'notify_owner' => true, 'bot_check' => false, 'recipients_can_view' => false, 'recipients_weekly_summary' => true];
@@ -29,7 +29,7 @@ class Form extends Model
 
     protected function casts(): array
     {
-        return ['store_submissions' => 'boolean', 'notify_owner' => 'boolean', 'webhook_last_at' => 'datetime', 'allowed_domains' => 'array', 'bot_check' => 'boolean', 'spam_words' => 'array', 'last_message_at' => 'datetime', 'recipients_can_view' => 'boolean', 'recipients_weekly_summary' => 'boolean', 'monitor_key' => 'encrypted', 'monitor_refused_at' => 'datetime'];
+        return ['store_submissions' => 'boolean', 'notify_owner' => 'boolean', 'webhook_last_at' => 'datetime', 'alert_last_at' => 'datetime', 'quiet_alerted_at' => 'datetime', 'allowed_domains' => 'array', 'bot_check' => 'boolean', 'spam_words' => 'array', 'last_message_at' => 'datetime', 'recipients_can_view' => 'boolean', 'recipients_weekly_summary' => 'boolean', 'monitor_key' => 'encrypted', 'monitor_refused_at' => 'datetime'];
     }
 
     /**
@@ -38,14 +38,29 @@ class Form extends Model
      */
     public function deliverWebhook(string $body): bool
     {
+        return $this->postSigned('webhook', (string) $this->webhook_url, $body, SlackMessage::fromWebhookBody(...));
+    }
+
+    /**
+     * POSTs one alert body (App\Support\FormAlert) to the form's alert address, signed with the
+     * webhook's secret in the same header, and records the outcome on the form for its page.
+     */
+    public function deliverAlert(string $body): bool
+    {
+        return $this->postSigned('alert', (string) $this->alert_url, $body, SlackMessage::fromAlertBody(...));
+    }
+
+    /** @param 'webhook'|'alert' $channel which address, and which last_* columns record the outcome */
+    private function postSigned(string $channel, string $url, string $body, \Closure $forSlack): bool
+    {
         $record = fn (?int $status, ?string $error) => $this->forceFill([
-            'webhook_last_status' => $status,
-            'webhook_last_error' => $error === null ? null : Str::limit($error, 480),
-            'webhook_last_at' => now(),
+            "{$channel}_last_status" => $status,
+            "{$channel}_last_error" => $error === null ? null : Str::limit($error, 480),
+            "{$channel}_last_at" => now(),
         ])->save();
 
         try {
-            $target = WebhookTarget::check((string) $this->webhook_url);
+            $target = WebhookTarget::check($url, $channel);
         } catch (\InvalidArgumentException $e) {
             $record(null, $e->getMessage());
 
@@ -53,7 +68,7 @@ class Form extends Model
         }
 
         if (SlackMessage::isSlack($target)) {
-            $body = SlackMessage::fromWebhookBody($body);
+            $body = $forSlack($body);
         }
 
         $time = time();
@@ -62,13 +77,13 @@ class Form extends Model
             $response = Http::timeout(10)->connectTimeout(5)
                 ->withOptions(['allow_redirects' => false, 'curl' => $target->pin()])
                 ->withHeaders([
-                    'User-Agent' => 'FormHaven-Webhook/1 (+'.config('app.url').')',
+                    'User-Agent' => 'FormHaven-'.ucfirst($channel).'/1 (+'.config('app.url').')',
                     'FormHaven-Signature' => "t={$time},v1=".hash_hmac('sha256', "{$time}.{$body}", (string) $this->webhook_secret),
                 ])
                 ->withBody($body, 'application/json')
                 ->post($target->url);
         } catch (ConnectionException $e) {
-            $record(null, 'Could not reach the webhook address: '.$e->getMessage());
+            $record(null, "Could not reach the {$channel} address: ".$e->getMessage());
 
             return false;
         }
@@ -94,6 +109,9 @@ class Form extends Model
             : null;
         static::created($sync);
         static::deleted($sync);
+
+        // Marks when counting starts for the form's monthly report.
+        static::created(fn (Form $form) => FormMonthlyCount::start($form));
     }
 
     public function user(): BelongsTo
@@ -230,7 +248,7 @@ class Form extends Model
     /** Quiet means this many times the form's usual gap between messages. */
     public const QUIET_GAP_FACTOR = 4;
 
-    /** A real message arrived: keep the running numbers the quiet check reads. No extra query. */
+    /** A real message arrived: keep the running numbers the quiet check reads, and end a quiet spell. No extra query. */
     public function noteMessage(\Illuminate\Support\Carbon $at): void
     {
         $gap = $this->last_message_at ? max(0, (int) round($this->last_message_at->diffInHours($at))) : null;
@@ -243,6 +261,8 @@ class Form extends Model
             },
             'messages_total' => $this->messages_total + 1,
             'last_message_at' => $at,
+            // The quiet spell is over, so the next one alerts again (alerts:quiet).
+            'quiet_alerted_at' => null,
         ])->save();
     }
 
@@ -260,6 +280,15 @@ class Form extends Model
         return $silent > $limit && $this->withinPlan() ? (int) floor($silent / 24) : null;
     }
 
+    /** The QUIET problem's sentences, for health() and the quiet alert alike. @return array{message: string, fix: string} */
+    public function quietProblem(int $days): array
+    {
+        return [
+            'message' => 'No messages for '.$days.' days. This form usually gets one every '.$this->typicalGap().'.',
+            'fix' => 'Send a test from the site itself to check the form still works.',
+        ];
+    }
+
     /** "12 hours" or "3 days": how often this form usually gets a message. */
     public function typicalGap(): string
     {
@@ -267,6 +296,9 @@ class Form extends Model
 
         return $hours < 48 ? $hours.' '.($hours === 1 ? 'hour' : 'hours') : (int) round($hours / 24).' days';
     }
+
+    /** What to do about a confirmation link that did not arrive, in health() and in alerts. */
+    public const CONFIRMATION_FIX = 'Check the spelling. Remove the address and add the right one, or press Resend link once the mailbox works.';
 
     /** Days after which a recipient that has not pressed its link counts as a problem. */
     public const UNCONFIRMED_DAYS = 3;
@@ -293,7 +325,7 @@ class Form extends Model
         foreach ($failures->whereNull('submission_id')->unique('email') as $failure) {
             $problems[] = ['code' => 'CONFIRMATION_FAILED', 'email' => $failure->email,
                 'message' => 'The confirmation email to '.$failure->email.' did not arrive. '.$failure->explain(),
-                'fix' => 'Check the spelling. Remove the address and add the right one, or press Resend link once the mailbox works.'];
+                'fix' => self::CONFIRMATION_FIX];
         }
 
         $failedConfirmations = $failures->whereNull('submission_id')->pluck('form_recipient_id')->all();
@@ -320,9 +352,7 @@ class Form extends Model
         $urgent = $problems !== [];
 
         if ($days = $this->quietDays()) {
-            $problems[] = ['code' => 'QUIET', 'email' => null,
-                'message' => 'No messages for '.$days.' days. This form usually gets one every '.$this->typicalGap().'.',
-                'fix' => 'Send a test from the site itself to check the form still works.'];
+            $problems[] = ['code' => 'QUIET', 'email' => null, ...$this->quietProblem($days)];
         }
 
         return ['status' => $urgent ? 'attention' : ($problems === [] ? 'ok' : 'quiet'), 'problems' => $problems];
@@ -421,6 +451,8 @@ class Form extends Model
             'store_submissions' => $this->store_submissions,
             // The signing secret is never in here: it is returned once, when a webhook is first set.
             'webhook_url' => $this->webhook_url,
+            // Gets a signed alert (same signing secret as the webhook) when an email did not arrive or the form goes quiet.
+            'alert_url' => $this->alert_url,
             // Empty: any site may post. Else only these domains and their subdomains; others go to spam.
             'allowed_domains' => $this->allowed_domains ?: [],
             // On: posts need the solved puzzle from the bot-check script, else they go to spam.
@@ -442,6 +474,8 @@ class Form extends Model
             'monitor' => $this->monitorSummary(),
             // What stops messages reaching people, with the fix; status "ok" when nothing does.
             'health' => $this->health(),
+            // Last full month and this month so far, each with its numbers and a line for a client's report; null before counting started.
+            'report' => \App\Support\MonthlyReport::recent($this),
             'submissions' => $this->submissions_count ?? $this->submissions()->where('spam', false)->count(),
             'created_at' => $this->created_at->toIso8601String(),
         ];

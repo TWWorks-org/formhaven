@@ -300,7 +300,7 @@ class AccountMailLimitTest extends TestCase
     public function test_the_pools_and_submission_mail_stay_under_the_shared_quota(): void
     {
         $total = array_sum(array_map(fn ($pool) => MailBudget::limit($pool), [MailBudget::NOTIFICATIONS, MailBudget::SUMMARIES, MailBudget::ABUSE, MailBudget::NOTICES, MailBudget::SIGNUP, MailBudget::ACCOUNT]));
-        $this->assertLessThanOrEqual(160, $total, 'Cloudflare gives 200 a day, shared with other sites');
+        $this->assertLessThanOrEqual(600, $total, 'The mail provider quota is 1,000 a day, shared with other sites');
         $this->assertGreaterThan(MailBudget::limit(MailBudget::SIGNUP), MailBudget::limit(MailBudget::ACCOUNT));
     }
 }

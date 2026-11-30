@@ -127,20 +127,20 @@ return [
      */
     'budget' => [
         // Every email about a submission (first send and Send again), across all forms.
-        'notifications_per_day' => (int) env('MAIL_BUDGET_NOTIFICATIONS', 70),
+        'notifications_per_day' => (int) env('MAIL_BUDGET_NOTIFICATIONS', 400),
         // The same, for one form: one copied form address cannot use the whole pool above.
-        'per_form_per_day' => (int) env('MAIL_BUDGET_PER_FORM', 25),
+        'per_form_per_day' => (int) env('MAIL_BUDGET_PER_FORM', 100),
         // The Monday summary to owners and the weekly count to recipients, together.
-        'summaries_per_day' => (int) env('MAIL_BUDGET_SUMMARIES', 40),
+        'summaries_per_day' => (int) env('MAIL_BUDGET_SUMMARIES', 80),
         // Abuse-report mail: our copy first, then the reporter's receipt (2 per report).
         'abuse_reports_per_day' => (int) env('MAIL_BUDGET_ABUSE_REPORTS', 6),
         // Notices that a limit above was reached: one per form owner and one to the operator a day at most.
-        'notices_per_day' => (int) env('MAIL_BUDGET_NOTICES', 6),
+        'notices_per_day' => (int) env('MAIL_BUDGET_NOTICES', 10),
         // Account mail (address confirmation, password reset, the email-change notice, the deletion
         // link) for accounts that never proved their address: new signups, which anyone can make.
-        'signup_per_day' => (int) env('MAIL_BUDGET_SIGNUP', 10),
+        'signup_per_day' => (int) env('MAIL_BUDGET_SIGNUP', 20),
         // The same mail for accounts that did. Signups cannot spend it, so a reset always has room.
-        'account_per_day' => (int) env('MAIL_BUDGET_ACCOUNT', 20),
+        'account_per_day' => (int) env('MAIL_BUDGET_ACCOUNT', 40),
     ],
 
 ];

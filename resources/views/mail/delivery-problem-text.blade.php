@@ -1,4 +1,8 @@
 {{-- Plain text: printed raw on purpose, since HTML escaping would turn a link's & into &amp; and break it. --}}
+@if ($rehearsal)
+Rehearsal. You started this from your dashboard, so no inbox refused anything. This is the email you get when a client's inbox refuses a message.
+
+@endif
 {!! $formName !!}
 
 @if ($confirmation)
@@ -22,4 +26,8 @@ What to do: {!! $fix !!}
 Open {!! $formName !!}: {!! $formUrl !!}
 
 --
+@if ($rehearsal)
+You started this rehearsal yourself, so it skips the one-alert-a-day limit that real alerts have.
+@else
 We send this at most once a day per address.
+@endif

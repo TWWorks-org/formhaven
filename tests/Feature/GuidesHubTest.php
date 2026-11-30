@@ -30,4 +30,25 @@ class GuidesHubTest extends TestCase
 
         $this->get('/llms.txt')->assertSee(route('guides.index'), false);
     }
+
+    /** A guide that feeds one page links it beside the main button and as the first card, and never twice in the cards. */
+    public function test_a_feeder_guide_links_its_page_in_the_first_screen_and_the_first_card(): void
+    {
+        $feeders = array_filter(ContentController::guides(), fn (array $guide) => isset($guide['secondary']));
+        $this->assertNotEmpty($feeders);
+
+        foreach ($feeders as $slug => $guide) {
+            [$route, $target] = $guide['secondary'];
+            $href = 'href="'.route($route, $target ?? []).'"';
+            $html = $this->get("/guides/{$slug}")->assertOk()->getContent();
+
+            preg_match('#<main\b[^>]*>.*?<section\b.*?</section>#s', $html, $hero);
+            $this->assertStringContainsString($href, $hero[0] ?? '', "{$slug}: the hero does not link the page it feeds");
+
+            preg_match('#<h2[^>]*>More to read</h2>(.*?)</section>#s', $html, $more);
+            preg_match_all('#<a href="([^"]*)"#', $more[1] ?? '', $cards);
+            $this->assertSame('href="'.($cards[1][0] ?? '').'"', $href, "{$slug}: the first card is not the page it feeds");
+            $this->assertSame(count($cards[1]), count(array_unique($cards[1])), "{$slug}: a card is listed twice");
+        }
+    }
 }

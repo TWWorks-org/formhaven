@@ -1,6 +1,7 @@
 @props(['title', 'subtitle', 'eyebrow' => null, 'cta' => null, 'secondary' => null, 'aside' => null, 'code' => null, 'codeLabel' => null, 'copy' => ['label' => 'Copy', 'copied' => 'Copied', 'failed' => 'Select and copy']])
-{{-- Shared hero for every public page: pages pass copy, one action, an optional second action and an optional code panel; the layout stays here. --}}
-<section class="flex flex-wrap items-center gap-x-12 gap-y-10 pt-12 pb-14 sm:pt-[4.5rem]">
+{{-- Shared hero for every public page: pages pass copy, one action, an optional second action and an optional code panel; the layout stays here.
+     Analytics: the block is the page's "hero" section. The action counts as click:hero:signup unless its array names another job in 'track'; a second action is counted only when it sets 'track'. --}}
+<section data-section="hero" class="flex flex-wrap items-center gap-x-12 gap-y-10 pt-12 pb-14 sm:pt-[4.5rem]">
     <div class="flex min-w-0 flex-[1_1_32rem] flex-col gap-6">
         @if ($eyebrow)
             <x-site.eyebrow dot>{{ $eyebrow }}</x-site.eyebrow>
@@ -9,9 +10,9 @@
         <p class="max-w-2xl text-lg text-zinc-700 sm:text-[1.1875rem]">{{ $subtitle }}</p>
         @if ($cta)
             <div class="flex flex-wrap items-center gap-3">
-                <a href="{{ $cta['href'] }}" class="rounded bg-zinc-900 px-5.5 py-3.5 font-medium text-white hover:bg-zinc-700">{{ $cta['label'] }}</a>
+                <a href="{{ $cta['href'] }}" {{ \App\Support\Umami::click('hero', $cta['track'] ?? 'signup') }} class="rounded bg-zinc-900 px-5.5 py-3.5 font-medium text-white hover:bg-zinc-700">{{ $cta['label'] }}</a>
                 @if ($secondary)
-                    <a href="{{ $secondary['href'] }}" class="rounded border border-zinc-900 px-5.5 py-[0.8125rem] font-medium hover:bg-zinc-100">{{ $secondary['label'] }}</a>
+                    <a href="{{ $secondary['href'] }}" @isset($secondary['track']) {{ \App\Support\Umami::click('hero', $secondary['track']) }} @endisset class="rounded border border-zinc-900 px-5.5 py-[0.8125rem] font-medium hover:bg-zinc-100">{{ $secondary['label'] }}</a>
                 @endif
             </div>
             @isset($cta['note'])

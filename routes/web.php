@@ -197,6 +197,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 if (Mode::hosted()) {
     Route::middleware(['auth'])->group(function () {
         Volt::route('billing', 'billing')->name('billing');
+        // One plain form that posts to the operator's own feedback form on this install (config formhaven.feedback_form).
+        Volt::route('feedback', 'feedback')->name('feedback');
     });
 }
 

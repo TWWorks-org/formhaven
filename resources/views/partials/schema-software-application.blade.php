@@ -63,7 +63,7 @@
     'name' => config('app.name'),
     'applicationCategory' => 'DeveloperApplication',
     'operatingSystem' => 'Web',
-    'description' => 'EU form backend an AI agent can set up end to end. Messages are stored in Germany, filtered for spam and emailed to you, with a DPA and the privacy text for your site.',
+    'description' => 'EU form backend an AI agent can set up end to end, for the client sites you run. Messages are stored in Germany and emailed to you, you hear it when an inbox refuses one, and every client form sits in one list, with a DPA and the privacy text for each site.',
     'url' => config('app.url'),
     'offers' => [$offer('monthly'), $offer('yearly')],
 ];

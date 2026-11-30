@@ -14,6 +14,9 @@ Schedule::command('digest:send')->weeklyOn(1, '07:00')->timezone('Europe/Amsterd
 // The weekly count to each form's recipients, after it. Daily, so whoever the cap left over on
 // Monday gets theirs the next morning (app/Console/Commands/SendRecipientSummaries.php).
 Schedule::command('digest:recipients')->dailyAt('07:30')->timezone('Europe/Amsterdam');
+// One alert per quiet spell, to the form's alert address and the owner's inbox. After the summaries,
+// which take from the same daily mail pool (app/Console/Commands/SendQuietAlerts.php).
+Schedule::command('alerts:quiet')->dailyAt('08:00')->timezone('Europe/Amsterdam');
 Schedule::command('model:prune', ['--model' => [\App\Models\AbuseReport::class, \App\Models\FormClaim::class, \App\Models\OAuthClient::class, \App\Models\OAuthCode::class, \App\Models\OAuthRefreshToken::class]])->daily();
 // Signed-in MCP apps get hour-long keys; expired ones are cleared a day later.
 Schedule::command('sanctum:prune-expired', ['--hours' => 24])->daily();

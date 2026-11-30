@@ -10,7 +10,7 @@
     'legalName' => config('legal.entity'),
     'url' => config('app.url'),
     'logo' => asset('apple-touch-icon.png'),
-    'description' => 'FormHaven is the EU form backend an AI agent can set up end to end: submissions are stored in '.config('legal.hosting.place.en').', spam filtered and emailed to the site owner, with a DPA and the privacy text for the site.',
+    'description' => 'FormHaven is the EU form backend an AI agent can set up end to end, for freelancers and agencies running client sites: submissions are stored in '.config('legal.hosting.place.en').', spam filtered and emailed to the site owner, who is told when an inbox refuses one, with a DPA and the privacy text for the site.',
     'foundingDate' => '2026',
     'contactPoint' => ['@type' => 'ContactPoint', 'email' => config('legal.support_email'), 'contactType' => 'customer support'],
 ];

@@ -89,4 +89,9 @@ class HostedModeControlTest extends TestCase
         $this->get('/')->assertSee('Example Forms B.V.')->assertSee('KvK 12345678')->assertSee('More from the same maker');
         $this->assertStringContainsString('submissions are stored in Germany', \App\Mcp\Servers\FormHavenServer::instructions());
     }
+
+    public function test_the_hosted_footer_links_the_public_source_code(): void
+    {
+        $this->get('/')->assertSee('href="https://github.com/TWWorks-org/formhaven"', false);
+    }
 }

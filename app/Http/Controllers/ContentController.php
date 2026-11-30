@@ -22,9 +22,10 @@ class ContentController extends Controller
 
     /** The hub's sections: every guide sits in exactly one (GuidesHubTest). */
     public const GUIDE_GROUPS = [
-        'Static sites and hosts' => ['static-site-contact-form', 'html-form-to-email', 'javascript-contact-form', 'github-pages-contact-form', 'cloudflare-pages-contact-form', 'netlify-contact-form', 'vercel-contact-form'],
-        'Frameworks' => ['astro-contact-form', 'hugo-contact-form', 'eleventy-contact-form', 'react-contact-form', 'nextjs-contact-form', 'sveltekit-contact-form', 'nuxt-contact-form', 'gatsby-contact-form'],
+        'Static sites and hosts' => ['static-site-contact-form', 'html-form-to-email', 'javascript-contact-form', 'github-pages-contact-form', 'cloudflare-pages-contact-form', 'netlify-contact-form', 'vercel-contact-form', 'contact-form-without-php'],
+        'Frameworks' => ['astro-contact-form', 'hugo-contact-form', 'eleventy-contact-form', 'react-contact-form', 'nextjs-contact-form', 'sveltekit-contact-form', 'nuxt-contact-form', 'gatsby-contact-form', 'jekyll-contact-form', 'angular-contact-form'],
         'AI coding tools and agents' => ['form-backend-for-ai-agents', 'claude-code-contact-form', 'cursor-contact-form', 'lovable-contact-form'],
+        'Spam protection' => ['contact-form-spam', 'contact-form-honeypot'],
         'Privacy, clients and webhooks' => ['gdpr-compliant-contact-form', 'kontaktformular-dsgvo', 'contact-form-privacy-policy', 'send-form-submissions-to-multiple-emails', 'html-form-webhook'],
         'Switching from another service' => ['formspree-not-working', 'export-from-formspree', 'export-from-formspark', 'formsubmit-not-working', 'web3forms-not-working', 'emailjs-not-working'],
     ];

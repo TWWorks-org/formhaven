@@ -54,6 +54,8 @@ You give general authorisation to the subprocessors on our [subprocessor list](/
 
 We announce a new or replaced subprocessor by email at least 30 days before it starts. You can object by email within that time. If we cannot address your objection, you may end your subscription before the change takes effect and receive a pro-rata refund of what you paid in advance.
 
+A service listed separately as used only when you switch it on is your choice per form: it starts when you save its key on a form and stops when you remove the key, so we do not announce it 30 days ahead. The 30-day announcement covers the subprocessors that process data for every customer.
+
 ## 8. Transfers outside the EU
 
 We store submissions in the EU. Where a subprocessor processes data outside the European Economic Area (Cloudflare, when it carries requests and emails through its global network), the transfer relies on the EU-US Data Privacy Framework, under which Cloudflare is certified, and on the European Commission's Standard Contractual Clauses in Cloudflare's data processing addendum. We make no other transfers.

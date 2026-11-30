@@ -29,12 +29,12 @@
 @if (\App\Support\Mode::hosted())
             <a href="{{ route('home') }}#how-it-works" class="hidden hover:underline sm:inline">How it works</a>
             <a href="{{ route('home') }}#agents" class="hidden hover:underline sm:inline">For AI agents</a>
-            <a href="{{ route('pricing') }}" class="hover:underline">Pricing</a>
+            <a href="{{ route('pricing') }}" {{ \App\Support\Umami::click('nav', 'pricing') }} class="hover:underline">Pricing</a>
             @auth
                 <a href="{{ route('forms.index') }}" class="font-medium underline">Your forms</a>
             @else
-                <a href="{{ route('login') }}" class="hover:underline">Log in</a>
-                <a href="{{ route('register') }}" class="rounded bg-zinc-900 px-4 py-2.5 font-medium text-white hover:bg-zinc-700">Start free trial</a>
+                <a href="{{ route('login') }}" {{ \App\Support\Umami::click('nav', 'login') }} class="hover:underline">Log in</a>
+                <a href="{{ route('register') }}" {{ \App\Support\Umami::click('nav', 'signup') }} class="rounded bg-zinc-900 px-4 py-2.5 font-medium text-white hover:bg-zinc-700">Start free trial</a>
             @endauth
 @else
             @auth
@@ -58,22 +58,23 @@
 {{-- The hosted footer: product, guides, comparisons, legal pages, the maker list and the operator line. --}}@if (\App\Support\Mode::hosted())
         <div class="max-w-md">
             <p class="flex items-center gap-2.5 font-semibold"><span aria-hidden="true" class="inline-block size-3 bg-zinc-900"></span>FormHaven</p>
-            <p class="mt-2 text-zinc-600">The EU form backend your AI agent sets up. Messages stored in Germany, filtered for spam and emailed to you.</p>
+            <p class="mt-2 text-zinc-600">Contact forms for client sites, set up by your AI agent. Messages stored in Germany and emailed to you, and you hear it when an inbox refuses one.</p>
         </div>
         <div class="mt-10 grid grid-cols-2 gap-10 lg:grid-cols-[1fr_3fr_1fr_1fr]">
             <div>
                 <p class="font-mono text-xs font-medium tracking-[0.12em] text-zinc-600 uppercase">Product</p>
                 <ul class="mt-3 grid gap-2 text-zinc-700">
                     <li><a href="{{ route('home') }}#how-it-works" class="hover:underline">How it works</a></li>
-                    <li><a href="{{ route('pricing') }}" class="hover:underline">Pricing</a></li>
-                    <li><a href="{{ route('templates.index') }}" class="hover:underline">Form templates</a></li>
-                    <li><a href="{{ route('guides.index') }}" class="hover:underline">Setup guides</a></li>
+                    <li><a href="{{ route('pricing') }}" {{ \App\Support\Umami::click('footer', 'pricing') }} class="hover:underline">Pricing</a></li>
+                    <li><a href="{{ route('templates.index') }}" {{ \App\Support\Umami::click('footer', 'templates') }} class="hover:underline">Form templates</a></li>
+                    <li><a href="{{ route('guides.index') }}" {{ \App\Support\Umami::click('footer', 'docs') }} class="hover:underline">Setup guides</a></li>
                     <li><a href="{{ route('home') }}#agents" class="hover:underline">For AI agents</a></li>
                     <li><a href="{{ route('llms') }}" class="hover:underline">llms.txt</a></li>
+                    <li><a href="https://github.com/TWWorks-org/formhaven" target="_blank" rel="noopener" {{ \App\Support\Umami::click('footer', 'github') }} class="hover:underline">Open source on GitHub</a></li>
                 </ul>
             </div>
             <div class="order-last col-span-2 lg:order-none lg:col-span-1">
-                <p class="font-mono text-xs font-medium tracking-[0.12em] text-zinc-600 uppercase"><a href="{{ route('guides.index') }}" class="hover:underline">Guides</a></p>
+                <p class="font-mono text-xs font-medium tracking-[0.12em] text-zinc-600 uppercase"><a href="{{ route('guides.index') }}" {{ \App\Support\Umami::click('footer', 'docs') }} class="hover:underline">Guides</a></p>
                 <ul class="mt-3 gap-x-8 text-zinc-700 sm:columns-2 2xl:columns-3">
                     @foreach (\App\Http\Controllers\ContentController::guides() as $guideSlug => $guide)
                         <li class="mb-2 break-inside-avoid"><a href="{{ route('guides.show', $guideSlug) }}" class="hover:underline">{{ $guide['name'] }}</a></li>
@@ -91,8 +92,8 @@
             <div>
                 <p class="font-mono text-xs font-medium tracking-[0.12em] text-zinc-600 uppercase">Account</p>
                 <ul class="mt-3 grid gap-2 text-zinc-700">
-                    <li><a href="{{ route('register') }}" class="hover:underline">Start free trial</a></li>
-                    <li><a href="{{ route('login') }}" class="hover:underline">Log in</a></li>
+                    <li><a href="{{ route('register') }}" {{ \App\Support\Umami::click('footer', 'signup') }} class="hover:underline">Start free trial</a></li>
+                    <li><a href="{{ route('login') }}" {{ \App\Support\Umami::click('footer', 'login') }} class="hover:underline">Log in</a></li>
                 </ul>
                 <p class="mt-8 font-mono text-xs font-medium tracking-[0.12em] text-zinc-600 uppercase">Legal</p>
                 <ul class="mt-3 grid gap-2 text-zinc-700">
@@ -132,7 +133,7 @@
         <p class="mt-2 text-zinc-600">This install's form backend. <a href="{{ route('llms') }}" class="hover:underline">Guide for AI agents (llms.txt)</a></p>
 @endif
 @if (\App\Support\Mode::hosted())
-        <p class="mt-10 text-zinc-600">© {{ date('Y') }} {{ config('legal.entity') }} · KvK {{ config('legal.kvk') }}@if (config('legal.address')) · {{ config('legal.address') }}@endif · <a href="mailto:{{ config('legal.email') }}" class="hover:underline">{{ config('legal.email') }}</a> · Hosted in the EU.</p>
+        <p class="mt-10 text-zinc-600">© {{ date('Y') }} {{ config('legal.entity') }} · KvK {{ config('legal.kvk') }}@if (config('legal.address')) · {{ config('legal.address') }}@endif · <a href="mailto:{{ config('legal.email') }}" {{ \App\Support\Umami::click('footer', 'contact') }} class="hover:underline">{{ config('legal.email') }}</a> · Hosted in the EU.</p>
 @endif
     </footer>
     <script>

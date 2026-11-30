@@ -19,11 +19,25 @@ class Submission extends Model
         return [
             'data' => 'array',
             'spam' => 'boolean',
+            'rehearsal' => 'boolean',
         ];
+    }
+
+    /** The default scope that hides rehearsals (App\Actions\RehearseRefusal). */
+    public const NOT_REHEARSAL = 'not_rehearsal';
+
+    /** Only the rehearsal messages, which every other query leaves out. */
+    public static function rehearsals(): \Illuminate\Database\Eloquent\Builder
+    {
+        return static::withoutGlobalScope(self::NOT_REHEARSAL)->where('rehearsal', true);
     }
 
     protected static function booted(): void
     {
+        // A rehearsal is a sample the owner made, not a visitor's message: every count, list,
+        // search, export, report and bill must leave it out, including ones written later.
+        static::addGlobalScope(self::NOT_REHEARSAL, fn (\Illuminate\Database\Eloquent\Builder $query) => $query->where($query->qualifyColumn('rehearsal'), false));
+
         static::saving(function (Submission $submission) {
             $submission->search_text = self::searchable(collect($submission->data)->flatten()->implode("\n"));
         });

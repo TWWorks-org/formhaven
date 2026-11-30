@@ -28,6 +28,28 @@ class DeliveryFailure extends Model
 
     protected $fillable = ['email', 'kind', 'error'];
 
+    protected function casts(): array
+    {
+        // Set on a Send again that failed again: when the email first failed. Null means created_at.
+        return ['first_failed_at' => 'datetime', 'rehearsal' => 'boolean'];
+    }
+
+    /** The default scope that hides rehearsals (App\Actions\RehearseRefusal). */
+    public const NOT_REHEARSAL = 'not_rehearsal';
+
+    /** Only the rehearsal refusals, which every other query leaves out. */
+    public static function rehearsals(): \Illuminate\Database\Eloquent\Builder
+    {
+        return static::withoutGlobalScope(self::NOT_REHEARSAL)->where('rehearsal', true);
+    }
+
+    protected static function booted(): void
+    {
+        // A rehearsal refusal never happened: health, Send again's count, alerts' waiting count,
+        // the monthly report and the admin pages must leave it out, including ones written later.
+        static::addGlobalScope(self::NOT_REHEARSAL, fn (\Illuminate\Database\Eloquent\Builder $query) => $query->where($query->qualifyColumn('rehearsal'), false));
+    }
+
     public function form(): BelongsTo
     {
         return $this->belongsTo(Form::class);
@@ -82,7 +104,8 @@ class DeliveryFailure extends Model
     /** Whose address it is: null for the account owner's. */
     public function isOwners(): bool
     {
-        return $this->form_recipient_id === null;
+        // A rehearsal stands for a client's address, which has no recipient row.
+        return $this->form_recipient_id === null && ! $this->rehearsal;
     }
 
     /** Why it did not arrive, as the owner reads it. Only what the provider told us, nothing beyond it. */

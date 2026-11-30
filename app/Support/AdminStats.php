@@ -129,8 +129,8 @@ class AdminStats
         return ! $user->isOwner() && (bool) $user->subscription('default')?->valid();
     }
 
-    /** List price per month in euros: a yearly plan counts as a twelfth of its year. */
-    private function monthlyEuros(User $user): float
+    /** List price per month in euros: a yearly plan counts as a twelfth of its year. The internal report sums the same. */
+    public function monthlyEuros(User $user): float
     {
         if (! $this->isPaying($user)) {
             return 0;

@@ -54,6 +54,12 @@ return [
         'collect_url' => env('UMAMI_COLLECT_URL'),
     ],
 
+    // The operator's internal business report (GET /api/internal/hq-report/business,
+    // app/Http/Controllers/Api/InternalReportController.php). Empty: the route answers 404.
+    'internal_report' => [
+        'token' => env('HQ_REPORT_TOKEN'),
+    ],
+
     // IndexNow key (app/Console/Commands/IndexNowSubmitCommand.php), served at /{key}.txt
     // (routes/web.php). A public domain-ownership token, not a secret. Empty: no key file.
     'indexnow' => [

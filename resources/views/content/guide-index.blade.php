@@ -6,7 +6,7 @@
         :cta="['href' => route('register'), 'label' => 'Get your form address', 'note' => $trial.' days free, no card needed.']" />
 
     @foreach ($groups as $heading => $guides)
-        <section class="pb-12">
+        <section data-section="guide-list-{{ $loop->iteration }}" class="pb-12">
             <h2 class="text-2xl font-semibold tracking-tight">{{ $heading }}</h2>
             <div class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
                 @foreach ($guides as $slug => $guide)

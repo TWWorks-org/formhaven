@@ -5,6 +5,7 @@
 @php($from = $bill::firstLowerForm())
 @php($trial = config('billing.trial_days'))
 @php($grace = (int) round(config('billing.email_grace') * 100))
+@php($country = trim(explode(',', config('legal.hosting.place.en'))[1]))
 @php($eyebrow = 'font-mono text-xs tracking-[0.12em] text-zinc-600 uppercase')
 @php($h2 = 'text-3xl leading-tight font-semibold tracking-tight sm:text-[2.375rem]')
 @php($band = '-mx-6 border-y border-zinc-200 bg-zinc-50 px-6 py-16 sm:-mx-8 sm:px-8 sm:py-22 xl:-mx-12 xl:px-12')
@@ -12,7 +13,9 @@
      Inline @php( ) on purpose: a @php block in a file that also uses inline @php( ) swallows the lines between them. --}}
 @php($faq = [
         ['Why per form?', 'Every account gets every feature, so the only fair difference is how much you use. You know how many client sites you run, so you can work out your bill before you start.'],
-        ['Why is there no free plan?', 'You get '.$trial.' days instead, with up to '.config('billing.trial_forms').' forms and no card. That is enough to build and launch a client site and see real messages arrive before you pay anything. During the trial, emails pause '.$grace.'% past the included submissions; once you subscribe they never do.'],
+        ['My client will not pay for another subscription. Do they have to?', 'No. The forms are on your account and your bill. Your client confirms their address once, by a link we email them, and gets every message under your agency\'s name. Each client form adds '.$one.' to your bill, or '.$lower.' from the '.$from.' form, above the minimum of '.$p['min_forms'].' forms.'],
+        ['What do I tell my client they are paying for?', 'The form check. Their messages are saved in '.$country.' and sent under your name, and you hear it when their inbox refuses one, with the message kept for Send again. Switch on their messages page and they get a weekly count with a link to the messages we keep for them.'],
+        ['Why is there no free plan?', 'You get '.$trial.' days instead, with up to '.config('billing.trial_forms').' forms and no card. That is enough to build and launch a client site and see real messages arrive before you pay anything. During the trial, emails pause '.$grace.'% past the included submissions; once you subscribe they keep going, and each extra 1,000 costs '.$bill::format($p['extra_eur']).'.'],
         ['I have only one or two forms. What do I pay?', 'The minimum: '.$bill::format($bill::monthly($p['min_forms'])).' a month or '.$bill::format($bill::yearly($p['min_forms'])).' a year, the price of '.$p['min_forms'].' forms, with '.number_format($p['min_forms'] * $p['submissions']).' submissions a month included.'],
         ['I run a lot of client sites. Does it get cheaper?', 'Yes. The first '.$p['full_price_forms'].' forms are '.$one.' each a month. Every form from the '.$from.' is '.$lower.', and still includes '.number_format($p['submissions']).' submissions a month. 30 forms come to '.$bill::format($bill::monthly(30)).' a month, 100 forms to '.$bill::format($bill::monthly(100)).' a month.'],
         ['What if my agent creates forms?', 'Each form it creates adds '.$one.' to your monthly bill once you are past '.$p['min_forms'].', or '.$lower.' from the '.$from.' form, the same as one you create yourself. Your agent is told this, and you can delete any form from the dashboard.'],
@@ -34,7 +37,7 @@
         <x-site.price-calculator />
     </div>
 
-    <section class="{{ $band }} flex flex-wrap gap-12">
+    <section data-section="price-list" class="{{ $band }} flex flex-wrap gap-12">
         <div class="flex min-w-0 flex-[1_1_18rem] flex-col gap-3.5">
             <p class="{{ $eyebrow }}">The whole price list</p>
             <h2 class="{{ $h2 }}">Four rates. That is all of them.</h2>
@@ -50,7 +53,7 @@
         </div>
     </section>
 
-    <section class="flex flex-col gap-8 py-16 sm:py-22">
+    <section data-section="features" class="flex flex-col gap-8 py-16 sm:py-22">
         <div class="flex flex-col gap-3">
             <p class="{{ $eyebrow }}">Every feature, every account</p>
             <h2 class="{{ $h2 }}">On every form</h2>
@@ -89,7 +92,7 @@
         </div>
     </section>
 
-    <section class="{{ $band }} flex flex-col gap-8">
+    <section data-section="billing-rules" class="{{ $band }} flex flex-col gap-8">
         <h2 class="{{ $h2 }}">What happens when</h2>
         <div class="grid gap-5 md:grid-cols-2">
             @foreach ([
@@ -129,7 +132,7 @@
         </div>
     </section>
 
-    <section class="flex flex-wrap gap-10 py-16 sm:py-22">
+    <section data-section="faq" class="flex flex-wrap gap-10 py-16 sm:py-22">
         <h2 class="{{ $h2 }} flex-[1_1_15rem]">Billing questions</h2>
         <dl class="flex min-w-0 flex-[3_1_32rem] flex-col border-b border-zinc-200">
             @foreach ($faq as [$question, $answer])

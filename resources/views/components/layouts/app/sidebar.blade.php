@@ -73,6 +73,10 @@
 @if (\App\Support\Mode::hosted())
                     <flux:menu.item href="mailto:{{ config('legal.email') }}" icon="envelope">Email support</flux:menu.item>
 @endif
+@if (\App\Support\Mode::hosted() && filled(config('formhaven.feedback_form')))
+                    {{-- On a form's page the link names that form, so the message says which one it is about. --}}
+                    <flux:menu.item :href="route('feedback', $currentId ? ['form' => $currentId] : [])" icon="chat-bubble-left-ellipsis" wire:navigate>Send feedback</flux:menu.item>
+@endif
                     <flux:menu.separator />
                     <form method="POST" action="{{ route('logout') }}" class="w-full">
                         @csrf

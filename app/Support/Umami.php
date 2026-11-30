@@ -4,6 +4,7 @@ namespace App\Support;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\HtmlString;
 
 /**
  * A self-hosted Umami, configured in config/services.php (UMAMI_WEBSITE_ID,
@@ -11,7 +12,12 @@ use Illuminate\Support\Facades\Http;
  * and no event is sent.
  *
  * The browser tracker (resources/views/partials/analytics.blade.php) records
- * page views, load times and errors on public and sign-in pages. This class
+ * page views, load times and errors on public and sign-in pages, plus which
+ * marked sections of a public page were scrolled to and which marked buttons
+ * were clicked (the event name only: view:<section>, click:<section>:<label>).
+ * Both are sent by the partial's own small script, so a marked link never
+ * waits for the analytics server before it opens.
+ * This class
  * sends the few events a browser cannot see, from the server, at the moment
  * they really happen (a signup that passed validation, not a button click).
  *
@@ -37,6 +43,19 @@ final class Umami
     public static function scriptUrl(): ?string
     {
         return self::websiteId() === null ? null : (trim((string) config('services.umami.script_url')) ?: null);
+    }
+
+    /**
+     * The attribute that marks a public page's button or link for the click count,
+     * as click:<section>:<label>. Both are short lowercase slugs that name the
+     * element's job, never its visible text. It is our own attribute, read by the
+     * script in the analytics partial: the tracker's own click attribute holds a
+     * link back until its request has finished. Empty when no tracker is set up,
+     * so an install without analytics renders nothing about it.
+     */
+    public static function click(string $section, string $label): HtmlString
+    {
+        return new HtmlString(self::scriptUrl() === null ? '' : 'data-click="click:'.e($section).':'.e($label).'"');
     }
 
     /** The only host that sends: APP_URL's. */

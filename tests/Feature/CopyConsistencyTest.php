@@ -13,7 +13,7 @@ use Tests\TestCase;
  */
 class CopyConsistencyTest extends TestCase
 {
-    private const PAGES = ['/', '/pricing', '/legal/terms', '/legal/dpa', '/legal/privacy', '/templates', '/templates/withdrawal-form', '/templates/contact-form'];
+    private const PAGES = ['/', '/pricing', '/legal/terms', '/legal/dpa', '/legal/privacy', '/templates', '/templates/withdrawal-form', '/templates/contact-form', '/templates/quote-request-form'];
 
     private function mainOf(string $html): string
     {

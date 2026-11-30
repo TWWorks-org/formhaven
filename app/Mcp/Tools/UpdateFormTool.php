@@ -32,12 +32,13 @@ class UpdateFormTool extends Tool
             return Response::error(collect($e->errors())->flatten()->implode(' '));
         }
 
-        $webhookSet = filled($request->get('webhook_url'));
+        // The webhook and the alert address are signed with the same secret.
+        $webhookSet = filled($request->get('webhook_url')) || filled($request->get('alert_url'));
 
         return Response::json(array_filter([
             'form' => $form->toApi(),
             'webhook_signing_secret' => $webhookSet ? $form->webhook_secret : null,
-            'next' => $webhookSet ? 'Verify the FormHaven-Signature header of each webhook with webhook_signing_secret: v1 is the hex HMAC-SHA256 of "<t>.<raw body>".' : null,
+            'next' => $webhookSet ? 'Verify the FormHaven-Signature header of each webhook and alert with webhook_signing_secret: v1 is the hex HMAC-SHA256 of "<t>.<raw body>".' : null,
         ]));
     }
 
@@ -51,6 +52,7 @@ class UpdateFormTool extends Tool
             'retention_days' => $schema->integer()->description('Days to keep submissions, 1 to 365.'),
             'store_submissions' => $schema->boolean()->description('false: each submission is emailed and its answers are then deleted. true (default): kept for retention_days.'),
             'webhook_url' => $schema->string()->description('A public https:// URL that gets each non-spam submission as a signed JSON POST. Empty string turns the webhook off.'),
+            'alert_url' => $schema->string()->description('A public https:// URL that gets a signed JSON alert, besides the email to the owner, when an email from this form did not arrive (the owner\'s own address included, which gets no email) or the form goes quiet. Never anything a visitor wrote. A Slack incoming webhook address gets a readable message. Signed like the webhook, with the same secret. Empty string turns it off.'),
             'monitor_key' => $schema->string()->description('The site owner\'s DidMyFormSend heartbeat key (fmh_ and 40 letters and digits), from their monitor on didmyformsend.com. With it, after each submission FormHaven tells didmyformsend.com whether its emails went out (the mail service\'s name, the failure kind, the time, and each notification address as its first character and domain plus a SHA-256 hash), and the owner gets an alert when they stop. Nothing a visitor wrote is sent. Empty string removes it. Set it only with the owner\'s agreement.'),
             'allowed_domains' => $schema->array()->items($schema->string())->description('Replaces the list: up to 20 domains such as "example.nl". A post from any other site goes to spam. A domain covers its subdomains; localhost always passes. An empty list allows any site.'),
         ];

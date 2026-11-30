@@ -36,6 +36,10 @@
     ][$lang];
     $alternates = isset($page['alternates']) ? [$lang => route('guides.show', $slug)] + array_map(fn ($other) => route('guides.show', $other), $page['alternates']) : [];
     $alternates += isset($alternates['en']) ? ['x-default' => $alternates['en']] : [];
+    // A guide whose job is to send readers to one page ('secondary' => [route, slug or null, label]) names it next to the main button too.
+    $secondary = isset($page['secondary']) ? ['href' => route($page['secondary'][0], $page['secondary'][1] ?? []), 'label' => $page['secondary'][2]] : null;
+    // [route, slug] pairs the related cards already show, so the fixed cards below never repeat one.
+    $relatedPairs = array_map(fn ($related) => $related[0].':'.$related[1], $page['related'] ?? []);
 @endphp
 <x-layouts.site :title="$page['title'].': FormHaven'" :description="$page['description']" :lang="$lang" :alternates="$alternates">
     {{-- No dates: the guide content has none, so the Article claims none. The FAQ is the same array the page shows. --}}
@@ -50,11 +54,12 @@
         :title="$page['h1']"
         :subtitle="$page['intro']"
         :cta="['href' => route('register'), 'label' => $t['cta'], 'note' => $page['cta_note'] ?? $t['cta_note']]"
+        :secondary="$secondary"
         :code-label="$page['file']"
         :code="$heroCode"
         :copy="$t['copy']" />
 
-    <section class="-mx-6 flex flex-col gap-6 border-y border-zinc-200 bg-zinc-50 px-6 py-14 sm:-mx-8 sm:px-8 xl:-mx-12 xl:px-12">
+    <section data-section="how-it-works" class="-mx-6 flex flex-col gap-6 border-y border-zinc-200 bg-zinc-50 px-6 py-14 sm:-mx-8 sm:px-8 xl:-mx-12 xl:px-12">
         <h2 class="text-2xl font-semibold tracking-tight">{{ $page['steps_heading'] ?? $t['steps'] }}</h2>
         <ol class="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
             @foreach ($page['steps'] as $i => [$heading, $text])
@@ -68,7 +73,7 @@
     </section>
 
     @foreach ($page['variants'] as $variant)
-        <section class="flex flex-wrap gap-10 py-14 {{ $loop->first ? '' : 'border-t border-zinc-200' }}">
+        <section data-section="code-{{ $loop->iteration }}" class="flex flex-wrap gap-10 py-14 {{ $loop->first ? '' : 'border-t border-zinc-200' }}">
             <div class="flex min-w-0 flex-[1_1_20rem] flex-col gap-3">
                 <h2 class="text-2xl font-semibold tracking-tight">{{ $variant['heading'] }}</h2>
                 <p class="max-w-xl text-zinc-700">{{ $variant['text'] }}</p>
@@ -83,7 +88,7 @@
         </section>
     @endforeach
 
-    <section class="flex flex-wrap gap-10 border-t border-zinc-200 py-14">
+    <section data-section="faq" class="flex flex-wrap gap-10 border-t border-zinc-200 py-14">
         <h2 class="flex-[1_1_16rem] text-2xl font-semibold tracking-tight">{{ $t['faq'] }}</h2>
         <dl class="grid min-w-0 flex-[3_1_32rem] gap-6">
             @foreach ($page['faq'] as [$q, $a])
@@ -92,18 +97,20 @@
         </dl>
     </section>
 
-    <section class="flex flex-col gap-5 border-t border-zinc-200 py-14">
+    <section data-section="related" class="flex flex-col gap-5 border-t border-zinc-200 py-14">
         <h2 class="text-2xl font-semibold tracking-tight">{{ $t['more'] }}</h2>
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {{-- A guide that feeds a comparison or template names it first: that link is the page's job. --}}
             @foreach ($page['related'] ?? [] as [$relatedRoute, $relatedSlug, $relatedName, $relatedCard])
-                <a href="{{ route($relatedRoute, $relatedSlug) }}" class="flex flex-col gap-1 rounded-xl border-2 border-zinc-900 p-5"><span class="font-semibold">{{ $relatedName }}</span><span class="text-sm text-zinc-600">{{ $relatedCard }}</span></a>
+                <a href="{{ route($relatedRoute, $relatedSlug ?? []) }}" class="flex flex-col gap-1 rounded-xl border-2 border-zinc-900 p-5"><span class="font-semibold">{{ $relatedName }}</span><span class="text-sm text-zinc-600">{{ $relatedCard }}</span></a>
             @endforeach
-            @foreach (array_diff_key($others, array_flip(array_column($page['related'] ?? [], 1))) as $otherSlug => $other)
+            @foreach (array_diff_key($others, array_flip(array_filter(array_column($page['related'] ?? [], 1)))) as $otherSlug => $other)
                 <a href="{{ route('guides.show', $otherSlug) }}" class="flex flex-col gap-1 rounded-xl border border-zinc-200 p-5 hover:border-zinc-400"><span class="font-semibold">{{ $other['name'] }}</span><span class="text-sm text-zinc-600">{{ $other['card'] }}</span></a>
             @endforeach
-            <a href="{{ route('templates.show', 'contact-form') }}" class="flex flex-col gap-1 rounded-xl border border-zinc-200 p-5 hover:border-zinc-400"><span class="font-semibold">{{ $t['template'][0] }}</span><span class="text-sm text-zinc-600">{{ $t['template'][1] }}</span></a>
-            <a href="{{ route('pricing') }}" class="flex flex-col gap-1 rounded-xl border border-zinc-200 p-5 hover:border-zinc-400"><span class="font-semibold">{{ $t['pricing'][0] }}</span><span class="text-sm text-zinc-600">{{ $t['pricing'][1] }}</span></a>
+            @unless (in_array('templates.show:contact-form', $relatedPairs, true))
+                <a href="{{ route('templates.show', 'contact-form') }}" class="flex flex-col gap-1 rounded-xl border border-zinc-200 p-5 hover:border-zinc-400"><span class="font-semibold">{{ $t['template'][0] }}</span><span class="text-sm text-zinc-600">{{ $t['template'][1] }}</span></a>
+            @endunless
+            <a href="{{ route('pricing') }}" {{ \App\Support\Umami::click('related', 'pricing') }} class="flex flex-col gap-1 rounded-xl border border-zinc-200 p-5 hover:border-zinc-400"><span class="font-semibold">{{ $t['pricing'][0] }}</span><span class="text-sm text-zinc-600">{{ $t['pricing'][1] }}</span></a>
         </div>
     </section>
 

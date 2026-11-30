@@ -208,6 +208,26 @@ class FunnelTest extends TestCase
         $this->get('/templates/nope')->assertNotFound();
     }
 
+    public function test_the_quote_template_carries_its_lists_hidden_fields_and_links(): void
+    {
+        $html = $this->get('/templates/quote-request-form')->assertOk()
+            ->assertSee('Quote request form that emails you and your client')
+            ->assertSee(route('guides.show', 'send-form-submissions-to-multiple-emails'), false)
+            ->assertSee(route('guides.show', 'contact-form-privacy-policy'), false)
+            ->assertSee(route('pricing'), false)
+            ->assertSee('up to '.\App\Models\FormRecipient::MAX_PER_FORM.' addresses besides yours')
+            ->getContent();
+
+        foreach (['name', 'email', 'phone', 'company', 'service', 'budget', 'timeline', 'details', '_gotcha', '_subject', '_next'] as $field) {
+            $this->assertStringContainsString('name=&quot;'.$field.'&quot;', $html, "code is missing {$field}");
+        }
+        $this->assertStringContainsString('&lt;select name=&quot;service&quot; required&gt;', $html);
+        $this->assertStringContainsString('&lt;option value=&quot;&quot;&gt;Choose one&lt;/option&gt;', $html);
+        // We store text fields only, so the template must never offer an upload.
+        $this->assertStringNotContainsString('type=&quot;file&quot;', $html);
+        $this->get('/templates/contact-form')->assertOk()->assertDontSee('name=&quot;budget&quot;', false);
+    }
+
     public function test_the_comparison_page_quotes_our_price_from_config_and_cites_its_sources(): void
     {
         // An extra 1,000 never costs more than a form, so the cheapest bill is the minimum forms plus extra thousands.
@@ -257,7 +277,7 @@ class FunnelTest extends TestCase
         $xml = file_get_contents(public_path('sitemap.xml'));
         unlink(public_path('sitemap.xml')); // deploy generates the real one
 
-        foreach (['/pricing', '/legal/privacy', '/legal/terms', '/legal/dpa', '/legal/subprocessors', '/templates', '/templates/withdrawal-form', '/templates/contact-form', '/alternatives/formspree'] as $path) {
+        foreach (['/pricing', '/legal/privacy', '/legal/terms', '/legal/dpa', '/legal/subprocessors', '/templates', '/templates/withdrawal-form', '/templates/contact-form', '/templates/quote-request-form', '/alternatives/formspree'] as $path) {
             $this->assertStringContainsString(url($path).'</loc>', $xml);
         }
     }

@@ -6,6 +6,7 @@ use App\Actions\FormEmails;
 use App\Actions\FormSettings;
 use App\Actions\FormSpamSettings;
 use App\Actions\ReceiveSubmission;
+use App\Actions\RehearseRefusal;
 use App\Actions\RetryDeliveries;
 use App\Exceptions\SubmissionRefused;
 use App\Models\Form;
@@ -35,6 +36,9 @@ new class extends Component {
 
     public string $webhook_url = '';
 
+    /** Where alerts go besides email (App\Support\FormAlert). */
+    public string $alert_url = '';
+
     /** One domain per line (commas work too), as the owner types them. */
     public string $allowed_domains = '';
 
@@ -50,6 +54,8 @@ new class extends Component {
     public string $unblockNotice = '';
 
     public ?string $webhookTestResult = null;
+
+    public ?string $alertTestResult = null;
 
     public string $recipient_email = '';
 
@@ -77,6 +83,9 @@ new class extends Component {
 
     public ?string $retryResult = null;
 
+    /** What the last Rehearse or Remove rehearsal did, shown in the rehearsal block. */
+    public ?string $rehearsalResult = null;
+
     public ?int $selected = null;
 
     public function mount(Form $form): void
@@ -90,6 +99,7 @@ new class extends Component {
         $this->retention_days = $form->retention_days;
         $this->store_submissions = $form->store_submissions;
         $this->webhook_url = (string) $form->webhook_url;
+        $this->alert_url = (string) $form->alert_url;
         $this->allowed_domains = implode("\n", $form->allowed_domains ?: []);
         $this->bot_check = $form->bot_check;
         $this->spam_words = self::ordinaryWords($form->spam_words);
@@ -156,6 +166,7 @@ new class extends Component {
             'retention_days' => ['required', 'integer', 'min:1', 'max:365'],
             'store_submissions' => ['boolean'],
             'webhook_url' => ['nullable', 'url:https', 'max:2048'],
+            'alert_url' => ['nullable', 'url:https', 'max:2048'],
             'allowed_domains' => ['nullable', 'string', 'max:5000'],
             'bot_check' => ['boolean'],
             'spam_words' => ['nullable', 'string', 'max:5000'],
@@ -275,6 +286,29 @@ new class extends Component {
             : 'Test event not delivered. '.$this->form->webhook_last_error;
     }
 
+    /** Sends a test alert in the shape of a real one, right now, and says what the address answered. */
+    public function sendTestAlert(): void
+    {
+        $key = 'test-alert:'.$this->form->id;
+
+        if (RateLimiter::tooManyAttempts($key, 10)) {
+            $this->alertTestResult = 'You sent 10 test alerts in the last hour. Try again in '.ceil(RateLimiter::availableIn($key) / 60).' minutes.';
+
+            return;
+        }
+        RateLimiter::hit($key, 3600);
+
+        if (! $this->form->alert_url) {
+            $this->alertTestResult = 'Save an alert address first.';
+
+            return;
+        }
+
+        $this->alertTestResult = $this->form->deliverAlert(\App\Support\FormAlert::testBody($this->form))
+            ? 'Test alert delivered: the address answered HTTP '.$this->form->alert_last_status.'.'
+            : 'Test alert not delivered. '.$this->form->alert_last_error;
+    }
+
     /** Runs a sample message through the same path a visitor's post takes, so a pass means the form works. */
     public function sendTest(ReceiveSubmission $receive): void
     {
@@ -334,11 +368,32 @@ new class extends Component {
     /** Send again: the form's undelivered messages, through the same action REST and MCP use. */
     public function retryDeliveries(RetryDeliveries $retry): void
     {
+        // A "Rehearsal started" line would read as still true once Send again has run.
+        $this->rehearsalResult = null;
+
         try {
             $this->retryResult = RetryDeliveries::summary($retry->handle($this->form));
         } catch (ValidationException $e) {
             $this->retryResult = $e->validator->errors()->first('retry');
         }
+    }
+
+    /** Rehearse a refused message, through the same action REST uses. Send again above finishes it. */
+    public function rehearseRefusal(RehearseRefusal $rehearse): void
+    {
+        $this->retryResult = null;
+
+        try {
+            $rehearse->handle($this->form);
+            $this->rehearsalResult = RehearseRefusal::summary($this->form);
+        } catch (ValidationException $e) {
+            $this->rehearsalResult = $e->validator->errors()->first('rehearsal');
+        }
+    }
+
+    public function removeRehearsal(RehearseRefusal $rehearse): void
+    {
+        $this->rehearsalResult = $rehearse->remove($this->form) ? 'Rehearsal removed.' : null;
     }
 
     /** The setup keys of this form: the keys agents got from POST /api/v1/start, which reach this form only. */
@@ -401,6 +456,9 @@ new class extends Component {
             'recipients' => $this->form->recipients,
             'health' => $this->form->health(),
             'monitor' => $this->form->monitorSummary(),
+            // Hidden from health and every list, so it is read on its own.
+            'rehearsal' => RehearseRefusal::openMessage($this->form),
+            'report' => \App\Support\MonthlyReport::recent($this->form),
             'blockedSenders' => array_values(array_filter($this->form->spam_words ?: [], BlockSender::isSender(...))),
             // The latest undelivered email per recipient, for its line in the Emails tab.
             'recipientProblems' => $this->form->deliveryFailures->whereNotNull('form_recipient_id')->groupBy('form_recipient_id')->map(fn ($failures) => $failures->last()->explain()),
@@ -443,18 +501,30 @@ new class extends Component {
         <p class="rounded-xl border border-zinc-200 bg-white px-4 py-3 text-sm dark:border-zinc-700 dark:bg-zinc-900" role="status">{{ $testResult }}</p>
     @endif
 
-    @if ($health['problems'] !== [])
+    {{-- A rehearsal is not in health (nothing real happened), so it is added here, labelled. --}}
+    @php
+        $rehearsalFailure = $rehearsal?->deliveryFailures->first();
+        $lookCount = count($health['problems']) + ($rehearsalFailure ? 1 : 0);
+        $undelivered = collect($health['problems'])->contains('code', 'UNDELIVERED');
+    @endphp
+    @if ($lookCount > 0)
         <div class="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100" role="status" data-health>
-            <p class="font-semibold">{{ count($health['problems']) === 1 ? 'One thing needs a look' : count($health['problems']).' things need a look' }}</p>
+            <p class="font-semibold">{{ $lookCount === 1 ? 'One thing needs a look' : $lookCount.' things need a look' }}</p>
             <ul class="mt-2 flex flex-col gap-2">
                 @foreach ($health['problems'] as $problem)
                     <li>{{ $problem['message'] }} <span class="block">{{ $problem['fix'] }}</span></li>
                 @endforeach
+                @if ($rehearsalFailure)
+                    <li data-rehearsal-failure><span class="font-semibold">Rehearsal:</span> 1 message did not reach {{ $rehearsalFailure->email }}. {{ $rehearsalFailure->explain() }} <span class="block">You started this rehearsal, so no inbox refused anything. Press Send again and the sample message comes to you at {{ $form->user->email }}.</span> <span class="mt-1 block text-amber-800 dark:text-amber-200">The message: {{ $rehearsal->summary()[1] }}</span></li>
+                @endif
             </ul>
-            @if (collect($health['problems'])->contains('code', 'UNDELIVERED'))
+            @if ($undelivered || $rehearsalFailure)
                 <div class="mt-3 flex flex-wrap items-center gap-3">
                     <flux:button size="sm" icon="paper-airplane" wire:click="retryDeliveries">Send again</flux:button>
-                    <span class="text-amber-800 dark:text-amber-200">The messages are saved below, so nothing is lost.</span>
+                    <span class="text-amber-800 dark:text-amber-200">{{ $undelivered ? 'The messages are saved below, so nothing is lost.' : 'The rehearsal message is saved here until you press Send again.' }}</span>
+                    @if ($rehearsalFailure)
+                        <flux:button size="sm" variant="ghost" wire:click="removeRehearsal">Remove rehearsal</flux:button>
+                    @endif
                 </div>
             @endif
             @if ($retryResult)
@@ -621,6 +691,21 @@ new class extends Component {
                     <p class="text-sm text-zinc-600 dark:text-zinc-400">A test runs through the same path a visitor's message takes. It shows up under Submissions and lands in your inbox.</p>
                     <flux:button variant="primary" icon="paper-airplane" wire:click="sendTest">Send a test submission</flux:button>
                 </div>
+                <div class="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-900" data-rehearsal>
+                    <flux:heading size="md" level="2">Rehearse a refused message</flux:heading>
+                    @if ($rehearsal)
+                        <p class="text-sm text-zinc-600 dark:text-zinc-400">{{ $rehearsalFailure ? 'Your rehearsal is open at the top of this page. Press Send again there to finish it.' : 'The rehearsal message is on its way to you.' }}</p>
+                        @if ($rehearsalFailure)
+                            <flux:button wire:click="removeRehearsal">Remove rehearsal</flux:button>
+                        @endif
+                    @else
+                        <p class="text-sm text-zinc-600 dark:text-zinc-400">We save a sample message as if a client's inbox refused it: you get the alert email, the message waits at the top of this page, and Send again delivers it to you.</p>
+                        <flux:button icon="arrow-path" wire:click="rehearseRefusal">Start a rehearsal</flux:button>
+                    @endif
+                    @if ($rehearsalResult)
+                        <p class="text-sm" role="status">{{ $rehearsalResult }}</p>
+                    @endif
+                </div>
                 <div class="flex flex-col gap-2.5 rounded-xl border border-zinc-200 bg-white p-5 text-sm dark:border-zinc-700 dark:bg-zinc-900">
                     <flux:heading size="md" level="2">Already on</flux:heading>
                     <p class="flex gap-2"><flux:icon.check class="mt-0.5 size-4 flex-none text-green-700 dark:text-green-400" />{{ $form->bot_check ? 'Spam filter, the _gotcha field and the bot check' : 'Spam filter, with the hidden _gotcha field and a link filter' }}</p>
@@ -689,6 +774,26 @@ new class extends Component {
                 <flux:button type="submit" variant="primary">Save</flux:button>
             </div>
         </form>
+
+        <div class="overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-900" data-monthly-report>
+            <div class="flex flex-wrap gap-6 p-6">
+                <div class="flex-[1_1_240px] lg:max-w-xs"><flux:heading size="md" level="2">Monthly report</flux:heading><p class="mt-1.5 text-sm text-zinc-600 dark:text-zinc-400">One line per month for your client's report: what came in, what was filtered out and what happened to the emails. Copy it as it is.</p></div>
+                <div class="flex max-w-2xl min-w-0 flex-[999_1_420px] flex-col gap-4">
+                    @foreach (['last_month' => 'Last month', 'this_month' => 'This month so far'] as $key => $label)
+                        @if ($report[$key])
+                            <div class="flex flex-col gap-2 rounded-lg border border-zinc-200 px-4 py-3 dark:border-zinc-700" wire:key="report-{{ $key }}">
+                                <flux:heading size="sm" level="3">{{ $label }}</flux:heading>
+                                <p class="text-sm">{{ $report[$key]['line'] }}</p>
+                                <flux:button size="sm" icon="clipboard" class="self-start" x-on:click="navigator.clipboard.writeText({{ Js::from($report[$key]['line']) }}); $el.querySelector('span').textContent = 'Copied'; setTimeout(() => $el.querySelector('span').textContent = 'Copy line', 2000)"><span>Copy line</span></flux:button>
+                            </div>
+                        @endif
+                    @endforeach
+                    @if (! $report['last_month'] && ! $report['this_month'])
+                        <p class="text-sm text-zinc-600 dark:text-zinc-400">Nothing counted for this form yet.</p>
+                    @endif
+                </div>
+            </div>
+        </div>
     </section>
 
     {{-- Settings --}}
@@ -844,6 +949,7 @@ new class extends Component {
                 <div class="flex-[1_1_240px] lg:max-w-xs"><flux:heading size="md" level="2">Webhook</flux:heading><p class="mt-1.5 text-sm text-zinc-600 dark:text-zinc-400">Send every submission on to Slack, Zapier, Make, n8n or your own code.</p></div>
                 <div class="flex max-w-2xl min-w-0 flex-[999_1_420px] flex-col gap-5">
                     <flux:input wire:model="webhook_url" type="url" label="Webhook (optional)" placeholder="https://example.com/hooks/formhaven" description="Each submission is also sent here as JSON in a POST, signed, within seconds. Spam is not sent. A failed delivery is retried 4 times over about 37 minutes. A Slack incoming webhook address gets a readable message instead." />
+                    <flux:input wire:model="alert_url" type="url" label="Alert address (optional)" placeholder="https://hooks.slack.com/services/..." description="Besides the email to you, an alert goes here when an email from this form did not arrive (your own address included) and when the form goes quiet. It says what happened and what to do, never what a visitor wrote. Signed like the webhook. A Slack incoming webhook address gets a readable message." />
                 </div>
             </div>
             <div class="flex flex-wrap items-center justify-end gap-4 border-t border-zinc-200 bg-zinc-50 px-6 py-4 dark:border-zinc-700 dark:bg-zinc-800/50">
@@ -852,8 +958,9 @@ new class extends Component {
             </div>
         </form>
 
-        @if ($form->webhook_url)
+        @if ($form->webhook_url || $form->alert_url)
             <div class="flex flex-col gap-4 rounded-xl border border-zinc-200 bg-white p-6 dark:border-zinc-700 dark:bg-zinc-900">
+                @if ($form->webhook_url)
                 <p class="text-sm break-all">Sending to <span class="font-mono">{{ $form->webhook_url }}</span></p>
                 <div class="flex flex-wrap items-center gap-3 rounded-lg border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm dark:border-zinc-700 dark:bg-zinc-800/50">
                     @if ($form->webhook_last_at)
@@ -866,6 +973,22 @@ new class extends Component {
                 </div>
                 @if ($webhookTestResult)
                     <p class="text-sm" role="status">{{ $webhookTestResult }}</p>
+                @endif
+                @endif
+                @if ($form->alert_url)
+                <p class="text-sm break-all">Alerts go to <span class="font-mono">{{ $form->alert_url }}</span></p>
+                <div class="flex flex-wrap items-center gap-3 rounded-lg border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm dark:border-zinc-700 dark:bg-zinc-800/50">
+                    @if ($form->alert_last_at)
+                        <span @class(['inline-flex h-[22px] items-center rounded-full px-2 text-xs font-medium', 'bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-200' => $form->alert_last_error, 'bg-green-50 text-green-800 dark:bg-green-950 dark:text-green-200' => ! $form->alert_last_error])>{{ $form->alert_last_error ? 'Failed' : 'Delivered' }}</span>
+                        <span class="min-w-0 flex-1">Last alert {{ $form->alert_last_at->diffForHumans() }}: {{ $form->alert_last_error ? $form->alert_last_error : 'HTTP '.$form->alert_last_status.'.' }}</span>
+                    @else
+                        <span class="min-w-0 flex-1">No alert sent yet. Send a test alert to check the address.</span>
+                    @endif
+                    <flux:button size="sm" variant="primary" wire:click="sendTestAlert">Send a test alert</flux:button>
+                </div>
+                @if ($alertTestResult)
+                    <p class="text-sm" role="status">{{ $alertTestResult }}</p>
+                @endif
                 @endif
                 <div x-data="{ shown: false }" class="flex flex-col gap-2">
                     <p class="text-sm font-semibold">Signing secret</p>

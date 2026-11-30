@@ -65,28 +65,31 @@
         ['Is the form address a secret?', 'No. It sits in your page\'s HTML for anyone to see, the same as with any form backend. A rate limit and the spam trap stop anyone flooding it, and you can list your sites per form so a copy on any other site goes to spam.'],
         ['Can an AI agent set it up for me?', 'Yes. Paste the prompt at the top of this page into your agent. It puts the form\'s address in your site and gives you a link. Open it, log in or create an account, and press Activate. After that the agent can change any setting and read the submissions through our MCP server or REST API. The details are in <a href="'.e(route('llms')).'" class="underline">llms.txt</a>.'],
         ['Does my agent need an account or an API key?', 'No. It starts the form without one, and the key it gets works once you switch the form on. In Claude, add our server as a custom connector and sign in to FormHaven when it asks. You can also create an API key and connect any MCP client, such as Claude Code or Cursor.'],
-        ['What happens if an email bounces?', 'The message stays in your dashboard, even on a form set to keep nothing, and you get an email naming the address and the reason. Fix the address and press Send again. A mailbox that was closed shows up from the second message on: the first one is accepted and bounces later, where we cannot see it.'],
+        ['Why not wire up a form handler myself?', 'You can, and it will send the email. Here you also get every client form in one list, an email when an inbox refuses a message, and a Monday summary that names any form gone quiet.'],
+        ['What happens if a client\'s inbox refuses a message?', 'The message stays in your dashboard, even on a form set to keep nothing, and you get an email naming the address and the reason. Fix the address and press Send again. A mailbox that was closed shows up from the second message on: the first one is accepted and bounces later, where we cannot see it.'],
+        ['Does FormHaven see a message that lands in a spam folder?', 'No. It sees a mail server refuse a message. Once the server accepts it, where it lands is out of our sight. With their messages page on, the weekly count to your client asks them to look in their spam folder for anything they missed.'],
         ['What happens when my trial ends?', 'Subscribe and nothing changes for your visitors. Without a subscription, your forms pause and visitors see a short message saying the form is paused, so nobody thinks their message arrived when it did not.'],
         ['What if I go over my monthly submissions?', e('We email you at '.$notices.' of the submissions your forms include. Past that, every message is still emailed, and each extra 1,000 costs '.$bill::format($perForm['extra_eur']).', added to your next invoice once the month ends. During the trial, emails pause '.$grace.'% past the included submissions and new messages are still saved in your dashboard.')],
 ])
 
 <x-layouts.site
     :title="'EU Form Backend, Stored in '.$country.' | FormHaven for AI Agents'"
-    description="Your AI agent sets up the form and hands you the privacy text. Messages are stored in {{ $country }} and emailed to you, and you hear it when one bounces. {{ $trial }}-day free trial, no card.">
+    description="Contact forms for the client sites you run. Your AI agent sets each one up, every message is saved in {{ $country }} and emailed, and you hear it when a client's inbox refuses one. {{ $trial }}-day free trial, no card.">
     <x-slot:jsonLd>
         @include('partials.schema-faq', ['questions' => array_map(fn (array $qa) => [$qa[0], html_entity_decode(strip_tags($qa[1]), ENT_QUOTES | ENT_HTML5)], $faq)])
     </x-slot:jsonLd>
     <x-site.hero
-        :eyebrow="'Stored in '.$place"
+        eyebrow="For freelancers and agencies with client sites"
         title="The EU form backend your AI agent sets up."
-        :subtitle="'Paste one prompt into Claude Code and your agent wires the form into your site. Every message is saved in '.$country.' and emailed to you, and you hear it when an inbox refuses one.'"
+        :subtitle="'Paste one prompt into Claude Code and your agent wires the form into your client\'s site. Every message is saved in '.$country.' and emailed, and you hear it when a client\'s inbox refuses a message. Put it in your care plan as the form check, at '.$one.' per form a month.'"
+        aside="A lead your client's inbox refuses stays saved. You get an email naming the address, and Send again delivers it once the inbox works."
         :cta="['href' => route('register'), 'label' => 'Start your '.$trial.'-day trial', 'note' => 'No card needed. Then '.$one.' per form a month, '.$lower.' from the '.$from.' form, every feature included.']"
-        :secondary="['href' => '#demo', 'label' => 'Send a test message']"
+        :secondary="['href' => '#demo', 'label' => 'Send a test message', 'track' => 'demo']"
         code-label="Paste into your agent"
         :code="$heroCode" />
 
     {{-- At a glance: four ruled cells. gap-px on a zinc-200 grid draws the rules at any column count. --}}
-    <section aria-label="At a glance" class="-mx-6 grid gap-px border-y border-zinc-900 bg-zinc-200 sm:-mx-8 sm:grid-cols-2 xl:-mx-12 xl:grid-cols-4">
+    <section data-section="facts" aria-label="At a glance" class="-mx-6 grid gap-px border-y border-zinc-900 bg-zinc-200 sm:-mx-8 sm:grid-cols-2 xl:-mx-12 xl:grid-cols-4">
         @foreach ([
             ['Stored in', $place, $provider],
             ['Kept for', $defaultDays.' days', 'Or '.$minDays.' to '.$maxDays.', set per form'],
@@ -101,7 +104,7 @@
         @endforeach
     </section>
 
-    <section aria-labelledby="works-with" class="-mx-6 sm:-mx-8 xl:-mx-12">
+    <section data-section="works-with" aria-labelledby="works-with" class="-mx-6 sm:-mx-8 xl:-mx-12">
         <p id="works-with" class="px-6 py-4.5 font-mono text-[0.6875rem] tracking-[0.12em] text-zinc-600 uppercase sm:px-8 xl:px-12">Works wherever a form can POST</p>
         <ul class="grid grid-cols-2 gap-px border-y border-zinc-200 bg-zinc-200 text-center font-medium sm:grid-cols-4 xl:grid-cols-8">
             @foreach (['Plain HTML', 'Astro', 'Hugo', 'Eleventy', 'Next.js', 'Lovable', 'Bolt', 'Claude Code'] as $stack)
@@ -111,12 +114,12 @@
     </section>
 
     {{-- The dashboard's forms list, with the dashboard's own columns and status badges. --}}
-    <section aria-labelledby="your-forms" class="flex flex-col gap-7 py-20">
+    <section data-section="forms-list" aria-labelledby="your-forms" class="flex flex-col gap-7 py-20">
         <div class="flex flex-wrap items-end justify-between gap-4">
             <div class="flex min-w-0 flex-col gap-3">
                 <x-site.eyebrow>Your forms</x-site.eyebrow>
                 <h2 id="your-forms" class="max-w-3xl text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-[2.375rem]">Every client site in one list, and every form says how it is doing</h2>
-                <p class="max-w-2xl text-zinc-700">One login shows every client site. A form whose messages an inbox refused says so, and so does one that went quiet. The refused message stays saved until you press Send again.</p>
+                <p class="max-w-2xl text-zinc-700">One login shows every client site. A form whose messages an inbox refused says so, and so does one that went quiet. The refused message stays saved for Send again.</p>
             </div>
             <x-site.tag>Example data</x-site.tag>
         </div>
@@ -157,7 +160,7 @@
         </div>
     </section>
 
-    <x-site.band id="agents" class="flex flex-wrap items-center gap-x-14 gap-y-10 py-20">
+    <x-site.band section="agent-setup" id="agents" class="flex flex-wrap items-center gap-x-14 gap-y-10 py-20">
         <div class="flex min-w-0 flex-[1_1_26rem] flex-col gap-4">
             <x-site.eyebrow>Set up by your agent</x-site.eyebrow>
             <h2 class="text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-[2.375rem]">One prompt in, a working form out</h2>
@@ -193,7 +196,7 @@
         </div>
     </x-site.band>
 
-    <x-site.band tone="dark" class="flex flex-wrap gap-x-14 gap-y-10 py-16">
+    <x-site.band section="mcp-api" tone="dark" class="flex flex-wrap gap-x-14 gap-y-10 py-16">
         <div class="flex min-w-0 flex-[1_1_24rem] flex-col gap-4">
             <x-site.eyebrow dark>MCP server and REST API</x-site.eyebrow>
             <h2 class="text-2xl leading-tight font-semibold tracking-tight text-white sm:text-3xl">Everything after setup, your agent can do too</h2>
@@ -209,10 +212,11 @@
         </div>
     </x-site.band>
 
-    <x-site.band tone="tint" class="flex flex-col gap-20 py-20 sm:gap-24">
+    <x-site.band section="features" tone="tint" class="flex flex-col gap-20 py-20 sm:gap-24">
         <div class="flex max-w-3xl flex-col gap-3">
-            <x-site.eyebrow>After the form is live</x-site.eyebrow>
+            <x-site.eyebrow>The form check in your care plan</x-site.eyebrow>
             <h2 class="text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-[2.375rem]">Your agent moves on. FormHaven keeps watching the form.</h2>
+            <p class="max-w-2xl text-zinc-700">Your client gets their messages under your agency's name, with no FormHaven account. Switch on their messages page and they also get a weekly count of the week's messages, with a link to read them.</p>
         </div>
 
         {{-- 1: a refused delivery, as the form's page shows it --}}
@@ -330,7 +334,7 @@
         </div>
     </x-site.band>
 
-    <x-site.band id="how-it-works" class="flex flex-col gap-9 py-20">
+    <x-site.band section="how-it-works" id="how-it-works" class="flex flex-col gap-9 py-20">
         <div class="flex flex-col gap-3">
             <x-site.eyebrow>After the visitor presses Send</x-site.eyebrow>
             <h2 class="text-3xl leading-tight font-semibold tracking-tight sm:text-[2.375rem]">Five steps, each one visible to you</h2>
@@ -363,7 +367,7 @@
                         <textarea name="message" rows="3" placeholder="Testing FormHaven" class="rounded border border-zinc-400 bg-white px-3.5 py-3 text-base font-normal"></textarea>
                     </label>
                     <input type="text" name="_gotcha" hidden tabindex="-1" autocomplete="off">
-                    <button type="submit" class="self-start rounded bg-zinc-900 px-5.5 py-3.5 font-medium text-white hover:bg-zinc-700">Send test message</button>
+                    <button type="submit" {{ \App\Support\Umami::click('how-it-works', 'demo') }} class="self-start rounded bg-zinc-900 px-5.5 py-3.5 font-medium text-white hover:bg-zinc-700">Send test message</button>
                 </form>
             </div>
             <div class="min-w-0 flex-[1_1_26rem] self-stretch bg-zinc-900 p-6 font-mono text-[0.8125rem] leading-loose text-zinc-200 sm:p-8" aria-live="polite">
@@ -375,7 +379,7 @@
         </div>
     </x-site.band>
 
-    <x-site.band class="flex flex-col gap-6 py-20">
+    <x-site.band section="comparison-table" class="flex flex-col gap-6 py-20">
         <div class="flex flex-col gap-3">
             <x-site.eyebrow>Data location</x-site.eyebrow>
             <h2 class="text-3xl leading-tight font-semibold tracking-tight sm:text-[2.375rem]">Where the submissions live</h2>
@@ -401,7 +405,7 @@
         <p class="text-sm text-zinc-600">Checked on 27 October 2026, Formspark on 3 November 2026, nForms and Formcarry on 12 November 2026. Spot something out of date? Email <a href="mailto:{{ config('legal.support_email') }}" class="underline">{{ config('legal.support_email') }}</a> and we correct it.</p>
     </x-site.band>
 
-    <x-site.band class="flex flex-wrap gap-x-14 gap-y-8 py-20">
+    <x-site.band section="security" class="flex flex-wrap gap-x-14 gap-y-8 py-20">
         <div class="flex min-w-0 flex-[1_1_22rem] flex-col gap-3.5">
             <x-site.eyebrow>Security and privacy</x-site.eyebrow>
             <h2 class="text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-[2.375rem]">The answers your client's privacy file asks for</h2>
@@ -429,14 +433,14 @@
         </div>
     </x-site.band>
 
-    <x-site.band tone="tint" class="flex flex-wrap gap-x-14 gap-y-8 py-20">
+    <x-site.band section="pricing" tone="tint" class="flex flex-wrap gap-x-14 gap-y-8 py-20">
         <div class="flex min-w-0 flex-[1_1_22rem] flex-col gap-4">
             <x-site.eyebrow>Price</x-site.eyebrow>
             <h2 class="text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-[2.375rem]">{{ $one }} per form a month, {{ $lower }} from the {{ $from }}</h2>
-            <p class="max-w-lg text-zinc-700">Every feature on every form. Add a form and the bill follows from that day; delete one and it goes down.</p>
+            <p class="max-w-lg text-zinc-700">The forms sit on your account and your bill; your client only confirms their address. Every feature on every form. Add a form and the bill follows from that day; delete one and it goes down.</p>
             <div class="flex flex-wrap items-center gap-3">
-                <a href="{{ route('register') }}" class="rounded bg-zinc-900 px-5.5 py-3.5 font-medium text-white hover:bg-zinc-700">Start {{ $trial }}-day free trial</a>
-                <a href="{{ route('pricing') }}" class="px-1 py-3 font-medium underline">See pricing</a>
+                <a href="{{ route('register') }}" {{ \App\Support\Umami::click('pricing', 'signup') }} class="rounded bg-zinc-900 px-5.5 py-3.5 font-medium text-white hover:bg-zinc-700">Start {{ $trial }}-day free trial</a>
+                <a href="{{ route('pricing') }}" {{ \App\Support\Umami::click('pricing', 'pricing') }} class="px-1 py-3 font-medium underline">See pricing</a>
             </div>
         </div>
         <div class="min-w-0 flex-[1_1_28rem] self-start overflow-x-auto rounded border border-zinc-900 bg-white">
@@ -458,7 +462,7 @@
         </div>
     </x-site.band>
 
-    <x-site.band class="flex flex-wrap gap-x-10 gap-y-6 py-20">
+    <x-site.band section="faq" class="flex flex-wrap gap-x-10 gap-y-6 py-20">
         <h2 class="flex-[1_1_15rem] text-3xl leading-tight font-semibold tracking-tight sm:text-[2.375rem]">Questions</h2>
         <dl class="flex min-w-0 flex-[3_1_32rem] flex-col">
             @foreach ($faq as [$question, $answer])

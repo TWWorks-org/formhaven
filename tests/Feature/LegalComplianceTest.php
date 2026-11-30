@@ -409,6 +409,32 @@ class LegalComplianceTest extends TestCase
         }
     }
 
+    public function test_the_dpa_says_an_opt_in_subprocessor_starts_when_switched_on_and_the_list_keeps_it_apart(): void
+    {
+        // The 30-day notice covers the subprocessors every account uses. A service the customer
+        // switches on per form starts with that switch, and the list shows it in its own table.
+        $main = function (string $page): string {
+            preg_match('#<main\b[^>]*>(.*)</main>#s', $this->get("/legal/{$page}")->assertOk()->getContent(), $m);
+
+            return $m[1] ?? '';
+        };
+
+        $dpa = $main('dpa');
+        $this->assertStringContainsString('We announce a new or replaced subprocessor by email at least 30 days before it starts.', $dpa);
+        $this->assertStringContainsString('is your choice per form: it starts when you save its key on a form and stops when you remove the key', $dpa);
+        $this->assertStringContainsString('The 30-day announcement covers the subprocessors that process data for every customer.', $dpa);
+
+        $list = $main('subprocessors');
+        $split = strpos($list, 'Used only when you turn it on for a form');
+        $this->assertNotFalse($split, 'the subprocessor list has no opt-in block');
+        [$general, $optIn] = [substr($list, 0, $split), substr($list, $split)];
+        $this->assertSame(1, substr_count($general, '<table>'), 'the general list is not one table before the opt-in block');
+        $this->assertStringContainsString(config('legal.hosting.provider'), $general);
+        $this->assertSame(1, substr_count($optIn, '<table>'), 'the opt-in block has no table of its own');
+        $this->assertStringContainsString('It starts when you save the key', $optIn);
+        $this->assertStringNotContainsString(config('legal.hosting.provider'), $optIn);
+    }
+
     public function test_the_documents_name_no_backup_provider_the_server_does_not_use(): void
     {
         // Backblaze and R2 were listed while no backup ran (found 2026-10-29). Add a provider

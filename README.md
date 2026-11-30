@@ -227,10 +227,10 @@ All settings live in `.env`. These are the ones you are likely to touch. After a
 | `MAIL_SCHEME` | `smtps` for port 465. Leave it `null` for port 587. | `null` |
 | `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` | The sender of every email. | `hello@example.com`, `APP_NAME` |
 | `SUPPORT_EMAIL` | The contact address in `/.well-known/security.txt` and in advice about failed deliveries. | `MAIL_FROM_ADDRESS` |
-| `MAIL_BUDGET_NOTIFICATIONS` | Submission emails a day across all forms (UTC day). Emails over it are kept and can be sent again. | `70` |
-| `MAIL_BUDGET_PER_FORM` | Submission emails a day for one form. | `25` |
-| `MAIL_BUDGET_SUMMARIES` | Weekly summary emails a day. The rest go on a later run. | `40` |
-| `MAIL_BUDGET_NOTICES` | "A limit was reached" emails a day. | `6` |
+| `MAIL_BUDGET_NOTIFICATIONS` | Submission emails a day across all forms (UTC day). Emails over it are kept and can be sent again. | `400` |
+| `MAIL_BUDGET_PER_FORM` | Submission emails a day for one form. | `100` |
+| `MAIL_BUDGET_SUMMARIES` | Weekly summary emails a day. The rest go on a later run. | `80` |
+| `MAIL_BUDGET_NOTICES` | "A limit was reached" emails a day. | `10` |
 | `SETUP_KEY_DAYS` | Days a setup key from `POST /api/v1/start` keeps working after you activate the form. | `30` |
 | `WEBHOOK_BLOCK_APP_URL_IPS` | Refuses webhooks that point at your own server, found from `APP_URL`. Behind a proxy such as Cloudflare, set it to `false` and list the server's own addresses below. | `true` |
 | `WEBHOOK_BLOCKED_IPS` | More IPs or CIDR ranges webhooks may not reach, comma-separated. | empty |

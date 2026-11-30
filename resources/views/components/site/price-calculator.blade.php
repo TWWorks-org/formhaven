@@ -22,7 +22,7 @@
     $switch = 'min-h-11 px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 aria-pressed:bg-zinc-900 aria-pressed:text-white';
     $field = 'h-12 rounded border border-zinc-900 bg-white px-3 text-right font-mono text-xl font-medium tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900';
 @endphp
-<section id="calculator" data-price-calculator class="flex flex-wrap overflow-hidden rounded border border-zinc-900">
+<section id="calculator" data-price-calculator data-section="calculator" class="flex flex-wrap overflow-hidden rounded border border-zinc-900">
     <div class="flex min-w-0 flex-[3_1_30rem] flex-col gap-8 bg-zinc-50 p-6 sm:p-9">
         <div class="flex flex-wrap items-center justify-between gap-4">
             <h2 class="text-2xl font-semibold tracking-tight">Work out your bill</h2>
@@ -70,7 +70,7 @@
             @endif
             <li class="flex justify-between gap-4 border-b border-zinc-700 py-3"><span class="text-zinc-200">Submissions included</span> <span class="whitespace-nowrap text-white">{{ number_format($pool) }} a month</span></li>
         </ul>
-        <a href="{{ route('register') }}" class="mt-auto rounded bg-white px-5 py-3.5 text-center font-medium text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Start {{ config('billing.trial_days') }}-day free trial</a>
+        <a href="{{ route('register') }}" {{ \App\Support\Umami::click('calculator', 'signup') }} class="mt-auto rounded bg-white px-5 py-3.5 text-center font-medium text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Start {{ config('billing.trial_days') }}-day free trial</a>
         <p class="-mt-3 text-center text-sm text-zinc-300">No card. Up to {{ config('billing.trial_forms') }} forms while you try it.</p>
     </div>
 </section>

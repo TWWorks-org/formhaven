@@ -18,7 +18,10 @@ class DeliveryProblem extends Mailable implements ShouldQueue
 {
     use Queueable, SerializesModels;
 
-    /** @param bool $confirmation true when the email that failed was the recipient's confirmation link */
+    /**
+     * @param bool $confirmation true when the email that failed was the recipient's confirmation link
+     * @param bool $rehearsal true when the owner started a rehearsal: the subject and first line say so, the rest is the real alert
+     */
     public function __construct(
         public string $formName,
         public string $formUrl,
@@ -27,13 +30,16 @@ class DeliveryProblem extends Mailable implements ShouldQueue
         public string $fix,
         public int $waiting,
         public bool $confirmation,
+        public bool $rehearsal = false,
     ) {}
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: $this->confirmation
+        $subject = $this->confirmation
             ? 'The confirmation email to '.$this->email.' did not arrive'
-            : 'Messages from '.$this->clean($this->formName).' are not reaching '.$this->email);
+            : 'Messages from '.$this->clean($this->formName).' are not reaching '.$this->email;
+
+        return new Envelope(subject: ($this->rehearsal ? 'Rehearsal: ' : '').$subject);
     }
 
     public function content(): Content

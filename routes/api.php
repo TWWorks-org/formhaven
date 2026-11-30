@@ -20,6 +20,7 @@ Route::prefix('v1')->middleware(['auth:sanctum', \App\Http\Middleware\RefuseMcpO
     Route::post('forms/{id}/recipients/{email}/resend', [FormController::class, 'resendConfirmation']);
     Route::delete('forms/{id}/recipients/{email}', [FormController::class, 'removeRecipient']);
     Route::post('forms/{id}/deliveries/retry', [FormController::class, 'retryDeliveries']);
+    Route::post('forms/{id}/deliveries/rehearsal', [FormController::class, 'rehearseRefusal']);
 });
 
 // Every route above, as an agent reads it here and in llms.txt. A test fails when a route is missing from the list.
@@ -34,9 +35,10 @@ Route::get('/', fn () => response()->json([
     'docs' => url('/llms.txt'),
 ]));
 
+// The operator's read-only business numbers, behind a token from the server's .env. Without the
+// token it answers exactly like the fallback below, so the route does not announce itself. No
+// throttle for that reason (its headers would tell the two apart); the token is long and random.
+Route::get('internal/hq-report/business', [\App\Http\Controllers\Api\InternalReportController::class, 'business']);
+
 // Agents get JSON, never an HTML page, for a path that does not exist.
-Route::fallback(fn () => response()->json([
-    'message' => 'No API endpoint at this path.',
-    'endpoints' => $endpoints,
-    'docs' => url('/llms.txt'),
-], 404));
+Route::fallback(fn () => \App\Support\ApiIndex::notFound());

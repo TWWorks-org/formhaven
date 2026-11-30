@@ -10,8 +10,8 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * A form's general settings (name, website, thank-you page, storage, webhook, allowed
- * sites, DidMyFormSend key), in one place, so the dashboard, the REST API and MCP accept exactly
+ * A form's general settings (name, website, thank-you page, storage, webhook, alert address,
+ * allowed sites, DidMyFormSend key), in one place, so the dashboard, the REST API and MCP accept exactly
  * the same thing.
  */
 class FormSettings
@@ -23,6 +23,8 @@ class FormSettings
         'retention_days' => ['sometimes', 'required', 'integer', 'min:1', 'max:365'],
         'store_submissions' => ['sometimes', 'boolean'],
         'webhook_url' => ['sometimes', 'nullable', 'url:https', 'max:2048'],
+        // Alerts besides email (App\Support\FormAlert), under the same address rules as the webhook.
+        'alert_url' => ['sometimes', 'nullable', 'url:https', 'max:2048'],
         // A list, or text with one domain per line (commas and spaces work too), as the dashboard sends it.
         'allowed_domains' => ['sometimes', 'nullable'],
         // DidMyFormSend's heartbeat key (App\Support\DidMyFormSend). Null or empty removes it.
@@ -49,7 +51,7 @@ class FormSettings
 
         $data = Validator::make($input, self::RULES, self::MESSAGES)->validate();
 
-        foreach (['site_url', 'redirect_url', 'webhook_url', 'monitor_key'] as $key) {
+        foreach (['site_url', 'redirect_url', 'webhook_url', 'alert_url', 'monitor_key'] as $key) {
             if (array_key_exists($key, $data)) {
                 $data[$key] = filled($data[$key]) ? $data[$key] : null;
             }
@@ -59,11 +61,13 @@ class FormSettings
             $data['allowed_domains'] = self::domains($data['allowed_domains']) ?: null;
         }
 
-        if (filled($data['webhook_url'] ?? null)) {
-            try {
-                WebhookTarget::check($data['webhook_url']);
-            } catch (\InvalidArgumentException $e) {
-                throw ValidationException::withMessages(['webhook_url' => $e->getMessage()]);
+        foreach (['webhook_url' => 'webhook', 'alert_url' => 'alert'] as $key => $what) {
+            if (filled($data[$key] ?? null)) {
+                try {
+                    WebhookTarget::check($data[$key], $what);
+                } catch (\InvalidArgumentException $e) {
+                    throw ValidationException::withMessages([$key => $e->getMessage()]);
+                }
             }
         }
 
@@ -83,8 +87,8 @@ class FormSettings
 
         $form->update($data);
 
-        // A secret appears with the first webhook address and stays when the address changes.
-        if ($form->webhook_url && ! $form->webhook_secret) {
+        // A secret appears with the first webhook or alert address (both are signed with it) and stays when either changes.
+        if (($form->webhook_url || $form->alert_url) && ! $form->webhook_secret) {
             $form->forceFill(['webhook_secret' => 'whsec_'.Str::random(40)])->save();
         }
 

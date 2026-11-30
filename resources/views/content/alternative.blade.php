@@ -37,7 +37,7 @@
         :cta="['href' => route('register'), 'label' => 'Start your '.$trial.'-day trial', 'note' => 'No card needed.']"
         :secondary="['href' => '#switch', 'label' => 'Switch in two minutes']" />
 
-    <section class="pb-14">
+    <section data-section="comparison-table" class="pb-14">
         <div class="overflow-x-auto rounded-xl border border-zinc-200">
             <table class="w-full min-w-[40rem] text-left text-sm">
                 <thead class="bg-zinc-100"><tr><th class="w-1/3 px-4 py-3"><span class="sr-only">Compared</span></th><th class="px-4 py-3 font-semibold">FormHaven</th><th class="px-4 py-3 font-semibold">{{ $page['name'] }}</th></tr></thead>
@@ -57,7 +57,7 @@
             Spot something out of date? Email <a href="mailto:{{ config('legal.support_email') }}" class="underline">{{ config('legal.support_email') }}</a>.</p>
     </section>
 
-    <section class="-mx-6 grid gap-6 border-y border-zinc-200 bg-zinc-50 px-6 py-14 sm:-mx-8 sm:px-8 md:grid-cols-2 xl:-mx-12 xl:px-12">
+    <section data-section="fit" class="-mx-6 grid gap-6 border-y border-zinc-200 bg-zinc-50 px-6 py-14 sm:-mx-8 sm:px-8 md:grid-cols-2 xl:-mx-12 xl:px-12">
         <div class="rounded-2xl border-2 border-zinc-900 bg-white p-7">
             <h2 class="text-xl font-semibold">Pick FormHaven if</h2>
             <ul class="mt-3 list-disc space-y-2 pl-5 text-zinc-800">
@@ -73,7 +73,7 @@
         </div>
     </section>
 
-    <section id="switch" class="flex flex-wrap gap-8 py-14">
+    <section data-section="switch" id="switch" class="flex flex-wrap gap-8 py-14">
         <div class="flex min-w-0 flex-[1_1_22rem] flex-col gap-3">
             <h2 class="text-2xl font-semibold tracking-tight">Switch in two minutes</h2>
             <p class="max-w-xl text-zinc-700">{{ $page['switch']['note'] }}</p>

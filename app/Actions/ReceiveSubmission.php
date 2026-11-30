@@ -7,6 +7,7 @@ use App\Jobs\DeliverWebhook;
 use App\Mail\SubmissionReceived;
 use App\Models\DeliveryFailure;
 use App\Models\Form;
+use App\Models\FormMonthlyCount;
 use App\Models\Submission;
 use App\Support\BotCheck;
 use App\Support\MailBudget;
@@ -174,6 +175,12 @@ class ReceiveSubmission
             'referer' => $keep ? Str::limit((string) ($meta['referer'] ?? ''), 2000, '') : null,
         ]);
 
+        // For the form's monthly report, counted before any email is queued. A dashboard test is not a
+        // visitor's message, so it is left out.
+        if (! ($meta['dashboard_test'] ?? false)) {
+            FormMonthlyCount::bump($form->id, $submission->created_at, [$spam ? 'spam' : 'received' => 1]);
+        }
+
         // Built now, before a form that keeps nothing wipes the answers after its email.
         // A webhook problem is reported, never allowed to skip the email or the wipe.
         if (! $spam && $form->webhook_url) {
@@ -204,6 +211,7 @@ class ReceiveSubmission
                 // visitor's answer is the same either way.
                 if ($held = MailBudget::takeForForm($form)) {
                     DeliveryFailure::hold($form, $submission, $recipient, $email, $held);
+                    FormMonthlyCount::bump($form->id, now(), ['held' => 1]);
 
                     continue;
                 }

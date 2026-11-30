@@ -4,6 +4,7 @@ namespace App\Mail;
 
 use App\Actions\ReportDeliveryFailure;
 use App\Models\DeliveryFailure;
+use App\Models\FormMonthlyCount;
 use App\Models\FormRecipient;
 use App\Models\Submission;
 use App\Support\DidMyFormSend;
@@ -15,6 +16,7 @@ use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Mail\Mailables\Headers;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Carbon;
 
 /**
  * One submission, to the owner (no $recipient) or to one of the form's recipients.
@@ -33,6 +35,12 @@ class SubmissionReceived extends Mailable implements ShouldQueue
 
     /** @var list<int> seconds before the second and third attempt */
     public array $backoff = [60, 600];
+
+    /**
+     * Set by Send again: when the email first failed or was held, so the monthly report counts the
+     * resend in the month whose failure it settles. ISO 8601.
+     */
+    public ?string $firstFailedAt = null;
 
     /**
      * @param  ?int  $retryOf  the DeliveryFailure this email is a "Send again" of: a new round for the
@@ -58,7 +66,7 @@ class SubmissionReceived extends Mailable implements ShouldQueue
 
         return new Envelope(
             from: new Address(config('mail.from.address'), $this->recipient ? $form->senderName() : $this->ownerSenderName()),
-            subject: $this->recipient ? $this->submission->mailSubject() : $this->ownerSubject(),
+            subject: $this->recipient ? $this->submission->mailSubject() : ($this->submission->rehearsal ? 'Rehearsal: ' : '').$this->ownerSubject(),
             replyTo: $replyTo ? [new Address($replyTo)] : [],
         );
     }
@@ -89,6 +97,15 @@ class SubmissionReceived extends Mailable implements ShouldQueue
      */
     public function send($mailer)
     {
+        // A rehearsal's Send again: only ever to the owner, never counted or reported, and the sample
+        // is gone once its email has left.
+        if ($this->submission->rehearsal) {
+            $sent = parent::send($mailer);
+            $this->submission->delete();
+
+            return $sent;
+        }
+
         $this->recipient = $this->recipientId ? FormRecipient::find($this->recipientId) : null;
 
         // A recipient who stopped in the meantime gets nothing, but still counts as done,
@@ -96,6 +113,15 @@ class SubmissionReceived extends Mailable implements ShouldQueue
         $sent = $this->recipientId && ! $this->recipient ? null : parent::send($mailer);
 
         $submission = $this->submission;
+
+        if ($sent !== null) {
+            FormMonthlyCount::bump($submission->form_id, now(), ['sent' => 1]);
+
+            if ($this->retryOf !== null) {
+                FormMonthlyCount::bump($submission->form_id, $this->firstFailedAt ? Carbon::parse($this->firstFailedAt) : now(), ['resent' => 1]);
+            }
+        }
+
         $submission->newQuery()->whereKey($submission->id)->where('emails_pending', '>', 0)->decrement('emails_pending');
 
         if (! $submission->form->store_submissions && (int) $submission->fresh()?->emails_pending === 0) {
@@ -116,6 +142,15 @@ class SubmissionReceived extends Mailable implements ShouldQueue
     public function failed(\Throwable $e): void
     {
         $submission = $this->submission;
+
+        // The owner's own address failed on a rehearsal: no refusal to record, nothing real to keep.
+        if ($submission->rehearsal) {
+            \Illuminate\Support\Facades\Log::warning('Rehearsal email not delivered', ['form' => $submission->form?->public_id]);
+            $submission->delete();
+
+            return;
+        }
+
         $recipient = $this->recipientId ? FormRecipient::find($this->recipientId) : null;
 
         // The recipient was removed while the job waited: nobody is missing a message.
@@ -125,6 +160,15 @@ class SubmissionReceived extends Mailable implements ShouldQueue
 
         $form = $submission->form;
         $failure = DeliveryFailure::record($form, $submission, $recipient, $recipient?->email ?? $form->user->email, $e);
+
+        // A Send again that failed again is the email already counted when it first failed: it keeps
+        // that time, so its month still shows it waits, and it is not counted a second time.
+        if ($this->retryOf !== null && $this->firstFailedAt) {
+            $failure->forceFill(['first_failed_at' => Carbon::parse($this->firstFailedAt)])->save();
+        } else {
+            FormMonthlyCount::bump($form->id, now(), ['refused' => 1]);
+        }
+
         app(ReportDeliveryFailure::class)->handle($failure);
 
         DidMyFormSend::afterMail($submission, false, $this->retryOf, $this->mailer);

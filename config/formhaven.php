@@ -15,4 +15,9 @@ return [
     // Self-hosted only: let anyone create an account after the first one exists.
     'allow_registration' => (bool) env('ALLOW_REGISTRATION', false),
 
+    // Hosted only: the id of the operator's own FormHaven form that the signed-in feedback page
+    // (/feedback) posts to. The page posts to this same install, so local dev and tests never reach
+    // the live service. Empty: the page answers 404 and its menu link is hidden.
+    'feedback_form' => env('FORMHAVEN_FEEDBACK_FORM'),
+
 ];

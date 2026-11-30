@@ -3,6 +3,10 @@
 @php($from = $submission->senderLabel())
 @php($replyTo = $submission->replyToAddress())
 <x-mail::message>
+@if ($submission->rehearsal)
+**Rehearsal message.** You pressed Send again on the rehearsal, so it came to you. In real use, Send again delivers the message to the address that refused it, once that inbox works.
+
+@endif
 <p class="muted">{{ $submission->form->name }}@if ($submission->sourcePage()) | {{ $submission->sourcePage() }}@endif</p>
 
 # {{ $from ? 'New message from '.$md($from) : 'New message on '.$md($submission->form->name) }}
@@ -15,5 +19,5 @@ Reply
 </x-mail::button>
 @endif
 
-<p class="muted"><a href="{{ route('forms.show', $submission->form) }}">All messages for this form</a> | <a href="{{ $submission->blockUrl() }}">Spam? Block this sender</a> | @if ($submission->form->store_submissions){{ \App\Support\Operator::storedInEu() ? 'Stored in the EU, deleted' : 'Deleted' }} after {{ $submission->form->retention_days }} days.@else Not kept: deleted from FormHaven once this email is sent.@endif</p>
+<p class="muted"><a href="{{ route('forms.show', $submission->form) }}">All messages for this form</a>@unless ($submission->rehearsal) | <a href="{{ $submission->blockUrl() }}">Spam? Block this sender</a>@endunless | @if ($submission->rehearsal) Removed from FormHaven once this email is sent.@elseif ($submission->form->store_submissions){{ \App\Support\Operator::storedInEu() ? 'Stored in the EU, deleted' : 'Deleted' }} after {{ $submission->form->retention_days }} days.@else Not kept: deleted from FormHaven once this email is sent.@endif</p>
 </x-mail::message>

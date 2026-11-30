@@ -181,7 +181,7 @@ class AgentCopyTest extends TestCase
         $main = $this->mainOf($this->get('/')->getContent());
         $dashboard = file_get_contents(resource_path('views/livewire/forms/show.blade.php'));
 
-        $this->assertStringContainsString('you hear it when an inbox refuses one.', $main);
+        $this->assertStringContainsString("you hear it when a client's inbox refuses a message.", $main);
         $this->assertStringContainsString('press Send again', $main);
         // We detect a refused send, never mail sitting unread or in a spam folder, so
         // the home page must not promise to notice every message that "does not arrive".

@@ -59,6 +59,7 @@ class BlockSender
         if (! $submission->spam) {
             // Spam is never billed, so it comes off the month's count.
             \App\Models\MonthlyUsage::add($submission->form->user_id, $submission->created_at, -1);
+            \App\Models\FormMonthlyCount::bump($submission->form_id, $submission->created_at, ['received' => -1, 'spam' => 1]);
         }
         $submission->forceFill(['spam' => true, 'spam_reason' => 'marked'])->save();
 
@@ -104,6 +105,7 @@ class BlockSender
     {
         if ($submission->spam) {
             \App\Models\MonthlyUsage::add($submission->form->user_id, $submission->created_at, 1);
+            \App\Models\FormMonthlyCount::bump($submission->form_id, $submission->created_at, ['received' => 1, 'spam' => -1]);
         }
         $submission->forceFill(['spam' => false, 'spam_reason' => null])->save();
 

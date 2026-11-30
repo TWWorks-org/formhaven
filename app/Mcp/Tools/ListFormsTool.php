@@ -13,7 +13,7 @@ use Laravel\Mcp\Server\Tool;
 #[\Laravel\Mcp\Server\Tools\Annotations\IsReadOnly]
 #[\Laravel\Mcp\Server\Attributes\Title('List forms')]
 #[Name('list_forms')]
-#[Description('List every form on the account with its id, endpoint URL, number of real (non-spam) submissions and health: what stops its messages reaching people and how to fix it. Plus the account limits and how it is billed.')]
+#[Description('List every form on the account with its id, endpoint URL, number of real (non-spam) submissions and health: what stops its messages reaching people and how to fix it. Each form also has a report block: last month and this month so far, with a line the site owner can paste into a client report. Plus the account limits and how it is billed.')]
 class ListFormsTool extends Tool
 {
     /** The attribute above on the hosted service; a self-hosted install has no limits or bill. */
@@ -21,7 +21,7 @@ class ListFormsTool extends Tool
     {
         return \App\Support\Mode::hosted()
             ? parent::description()
-            : 'List every form on the account with its id, endpoint URL, number of real (non-spam) submissions and health: what stops its messages reaching people and how to fix it.';
+            : 'List every form on the account with its id, endpoint URL, number of real (non-spam) submissions and health: what stops its messages reaching people and how to fix it. Each form also has a report block: last month and this month so far, with a line the site owner can paste into a client report.';
     }
 
     public function handle(Request $request): Response

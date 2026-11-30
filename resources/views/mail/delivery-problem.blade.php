@@ -1,6 +1,10 @@
 {{-- The form name and the address are typed by a person, so they go through $md and never become a link or image. --}}
 @php($md = fn ($text) => \App\Support\MarkdownText::escape(str_replace(["\r\n", "\n", '|'], [' ', ' ', '/'], (string) $text)))
 <x-mail::message>
+@if ($rehearsal)
+**Rehearsal.** You started this from your dashboard, so no inbox refused anything. This is the email you get when a client's inbox refuses a message.
+
+@endif
 <p class="muted">{{ $formName }}</p>
 
 @if ($confirmation)
@@ -25,5 +29,9 @@ The message is saved in your dashboard, so nothing is lost. {{ $waiting === 1 ? 
 Open {{ $md($formName) }}
 </x-mail::button>
 
+@if ($rehearsal)
+<p class="muted">You started this rehearsal yourself, so it skips the one-alert-a-day limit that real alerts have.</p>
+@else
 <p class="muted">We send this at most once a day per address.</p>
+@endif
 </x-mail::message>

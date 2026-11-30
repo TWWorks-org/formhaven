@@ -7,6 +7,7 @@ use App\Actions\DeleteForm;
 use App\Actions\FormEmails;
 use App\Actions\FormSettings;
 use App\Actions\FormSpamSettings;
+use App\Actions\RehearseRefusal;
 use App\Actions\RetryDeliveries;
 use App\Http\Controllers\Controller;
 use App\Models\Form;
@@ -69,14 +70,15 @@ class FormController extends Controller
         $emails->update($form, $request->only(array_keys(FormEmails::SETTINGS_RULES)));
         $spam->update($form, $request->only(array_keys(FormSpamSettings::RULES)));
 
-        $webhookSet = filled($request->input('webhook_url'));
+        // The webhook and the alert address are signed with the same secret.
+        $webhookSet = filled($request->input('webhook_url')) || filled($request->input('alert_url'));
 
         return response()->json(array_filter([
             'data' => $form->toApi(),
             'webhook_signing_secret' => $webhookSet ? $form->webhook_secret : null,
             'next' => implode(' ', array_filter([
                 $request->boolean('bot_check') ? 'Add '.Form::botCheckScript().' once to every page with this form; without it every post goes to spam.' : null,
-                $webhookSet ? 'Verify the FormHaven-Signature header of each webhook with webhook_signing_secret: v1 is the hex HMAC-SHA256 of "<t>.<raw body>".' : null,
+                $webhookSet ? 'Verify the FormHaven-Signature header of each webhook and alert with webhook_signing_secret: v1 is the hex HMAC-SHA256 of "<t>.<raw body>".' : null,
             ])) ?: null,
         ]));
     }
@@ -151,6 +153,23 @@ class FormController extends Controller
         $result = $retry->handle($this->find($request, $id));
 
         return response()->json(['data' => $result, 'next' => RetryDeliveries::summary($result).($result['queued'] ? ' GET the form a few minutes later: health shows whatever still did not arrive.' : '')]);
+    }
+
+    /** Starts a rehearsal of a refused message; Send again (retryDeliveries) finishes it. */
+    public function rehearseRefusal(Request $request, RehearseRefusal $rehearse, string $id)
+    {
+        $form = $this->find($request, $id);
+        $failure = $rehearse->handle($form);
+
+        return response()->json([
+            'data' => [
+                'refused_address' => $failure->email,
+                'alert_to' => $form->user->email,
+                'started_at' => $failure->created_at->toIso8601String(),
+                'removed_after_hours' => RehearseRefusal::KEPT_HOURS,
+            ],
+            'next' => RehearseRefusal::summary($form, api: true),
+        ], 201);
     }
 
     /** The paragraph the site's privacy policy needs for this form, from its live settings. */
