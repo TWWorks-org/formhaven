@@ -1,14 +1,17 @@
 <?php
 
 use App\Http\Controllers\Api\FormController;
+use App\Http\Controllers\Api\InternalReportController;
 use App\Http\Controllers\Api\StartController;
+use App\Http\Middleware\RefuseMcpOnlyTokens;
+use App\Support\ApiIndex;
 use Illuminate\Support\Facades\Route;
 
 // The agent start flow needs no account: it reserves a form address for the site owner to activate.
 Route::post('v1/start', [StartController::class, 'store'])->middleware('throttle:start');
 Route::get('v1/start/{id}', [StartController::class, 'show'])->middleware('throttle:api');
 
-Route::prefix('v1')->middleware(['auth:sanctum', \App\Http\Middleware\RefuseMcpOnlyTokens::class, 'throttle:api'])->group(function () {
+Route::prefix('v1')->middleware(['auth:sanctum', RefuseMcpOnlyTokens::class, 'throttle:api'])->group(function () {
     Route::get('forms', [FormController::class, 'index']);
     Route::post('forms', [FormController::class, 'store']);
     Route::get('forms/{id}', [FormController::class, 'show']);
@@ -24,7 +27,7 @@ Route::prefix('v1')->middleware(['auth:sanctum', \App\Http\Middleware\RefuseMcpO
 });
 
 // Every route above, as an agent reads it here and in llms.txt. A test fails when a route is missing from the list.
-$endpoints = array_keys(\App\Support\ApiIndex::ENDPOINTS);
+$endpoints = array_keys(ApiIndex::ENDPOINTS);
 
 // The fallback below needs a segment after /api/, so the bare /api gets its own index.
 Route::get('/', fn () => response()->json([
@@ -38,7 +41,7 @@ Route::get('/', fn () => response()->json([
 // The operator's read-only business numbers, behind a token from the server's .env. Without the
 // token it answers exactly like the fallback below, so the route does not announce itself. No
 // throttle for that reason (its headers would tell the two apart); the token is long and random.
-Route::get('internal/hq-report/business', [\App\Http\Controllers\Api\InternalReportController::class, 'business']);
+Route::get('internal/hq-report/business', [InternalReportController::class, 'business']);
 
 // Agents get JSON, never an HTML page, for a path that does not exist.
-Route::fallback(fn () => \App\Support\ApiIndex::notFound());
+Route::fallback(fn () => ApiIndex::notFound());

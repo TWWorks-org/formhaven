@@ -2,10 +2,14 @@
 
 namespace App\Models;
 
+use App\Actions\BlockSender;
+use App\Actions\ReceiveSubmission;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 
 class Submission extends Model
@@ -27,7 +31,7 @@ class Submission extends Model
     public const NOT_REHEARSAL = 'not_rehearsal';
 
     /** Only the rehearsal messages, which every other query leaves out. */
-    public static function rehearsals(): \Illuminate\Database\Eloquent\Builder
+    public static function rehearsals(): Builder
     {
         return static::withoutGlobalScope(self::NOT_REHEARSAL)->where('rehearsal', true);
     }
@@ -36,7 +40,7 @@ class Submission extends Model
     {
         // A rehearsal is a sample the owner made, not a visitor's message: every count, list,
         // search, export, report and bill must leave it out, including ones written later.
-        static::addGlobalScope(self::NOT_REHEARSAL, fn (\Illuminate\Database\Eloquent\Builder $query) => $query->where($query->qualifyColumn('rehearsal'), false));
+        static::addGlobalScope(self::NOT_REHEARSAL, fn (Builder $query) => $query->where($query->qualifyColumn('rehearsal'), false));
 
         static::saving(function (Submission $submission) {
             $submission->search_text = self::searchable(collect($submission->data)->flatten()->implode("\n"));
@@ -99,10 +103,10 @@ class Submission extends Model
             ! $this->spam || ! $this->spam_reason => null,
             $this->spam_reason === 'marked' => 'You marked it as spam. Press Not spam to move it back.',
             str_starts_with($this->spam_reason, 'spam_word:') && str_contains($this->spam_reason, '@') => 'It came from '.Str::after($this->spam_reason, 'spam_word:').', a sender you blocked on this form.',
-            $this->spam_reason === 'honeypot' =>'Caught by the hidden trap field (_gotcha or _honeypot), which only bots fill in.',
+            $this->spam_reason === 'honeypot' => 'Caught by the hidden trap field (_gotcha or _honeypot), which only bots fill in.',
             $this->spam_reason === 'bot_check' => 'The bot check did not pass. Bots fail it; so does a visitor whose browser runs no JavaScript, or a page without the bot-check script.',
             $this->spam_reason === 'link_markup' => 'It contains forum link code ([url=...] or <a href>), which spam bots paste and people do not.',
-            $this->spam_reason === 'links' => 'It contains more than '.\App\Actions\ReceiveSubmission::MAX_LINKS.' links, which is how link spam looks.',
+            $this->spam_reason === 'links' => 'It contains more than '.ReceiveSubmission::MAX_LINKS.' links, which is how link spam looks.',
             str_starts_with($this->spam_reason, 'spam_word:') => 'It contains "'.Str::after($this->spam_reason, 'spam_word:').'", one of this form\'s spam words.',
             $this->spam_reason === 'no_origin' => 'The browser did not say which site this came from, and this form only accepts its allowed sites. Some privacy settings hide it.',
             default => 'Sent from '.Str::after($this->spam_reason, 'not_allowed:').', which is not one of this form\'s allowed sites. If that site is yours, add it under Settings.',
@@ -115,9 +119,9 @@ class Submission extends Model
      */
     public function blockUrl(): string
     {
-        return \Illuminate\Support\Facades\URL::signedRoute('submissions.block', array_filter([
+        return URL::signedRoute('submissions.block', array_filter([
             'submission' => $this->id,
-            'sender' => \App\Actions\BlockSender::entryFor($this->replyToAddress()),
+            'sender' => BlockSender::entryFor($this->replyToAddress()),
         ]));
     }
 

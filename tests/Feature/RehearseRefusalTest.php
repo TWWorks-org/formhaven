@@ -5,8 +5,10 @@ namespace Tests\Feature;
 use App\Actions\RehearseRefusal;
 use App\Actions\RetryDeliveries;
 use App\Jobs\DeliverWebhook;
+use App\Jobs\SendMonitorHeartbeat;
 use App\Mail\DeliveryProblem;
 use App\Mail\DeliveryRefused;
+use App\Mail\RecipientSummary;
 use App\Mail\SubmissionReceived;
 use App\Mail\WeeklyDigest;
 use App\Mcp\Servers\FormHavenServer;
@@ -19,7 +21,6 @@ use App\Models\User;
 use App\Support\AdminStats;
 use App\Support\BusinessReport;
 use App\Support\MonthlyReport;
-use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Http;
@@ -220,7 +221,7 @@ class RehearseRefusalTest extends TestCase
     public function test_no_webhook_and_no_monitor_report_go_out(): void
     {
         Mail::fake();
-        Bus::fake([DeliverWebhook::class, \App\Jobs\SendMonitorHeartbeat::class]);
+        Bus::fake([DeliverWebhook::class, SendMonitorHeartbeat::class]);
         $form = Form::factory()->create(['webhook_url' => 'https://hooks.example.com/in']);
         $form->forceFill(['monitor_key' => 'on'])->save();
 
@@ -231,7 +232,7 @@ class RehearseRefusalTest extends TestCase
         $sample->send(app('mailer'));
 
         Bus::assertNotDispatched(DeliverWebhook::class);
-        Bus::assertNotDispatched(\App\Jobs\SendMonitorHeartbeat::class);
+        Bus::assertNotDispatched(SendMonitorHeartbeat::class);
         $this->assertNotNull($mail);
     }
 
@@ -249,7 +250,7 @@ class RehearseRefusalTest extends TestCase
 
         $this->travel(7)->days();
         $this->artisan('digest:recipients')->assertSuccessful();
-        Mail::assertNotQueued(\App\Mail\RecipientSummary::class);
+        Mail::assertNotQueued(RecipientSummary::class);
 
         $this->get($client->messagesUrl())->assertOk()->assertDontSee('Rehearsal message')->assertDontSee('rehearsal message you started');
     }

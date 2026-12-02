@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Mcp\Servers\FormHavenServer;
 use App\Models\Form;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -87,7 +88,7 @@ class HostedModeControlTest extends TestCase
     {
         $this->assertStringStartsWith("User-agent: *\nDisallow: /admin\n", $this->get('/robots.txt')->getContent());
         $this->get('/')->assertSee('Example Forms B.V.')->assertSee('KvK 12345678')->assertSee('More from the same maker');
-        $this->assertStringContainsString('submissions are stored in Germany', \App\Mcp\Servers\FormHavenServer::instructions());
+        $this->assertStringContainsString('submissions are stored in Germany', FormHavenServer::instructions());
     }
 
     public function test_the_hosted_footer_links_the_public_source_code(): void

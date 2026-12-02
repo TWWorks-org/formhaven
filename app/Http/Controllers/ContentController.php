@@ -22,7 +22,7 @@ class ContentController extends Controller
 
     /** The hub's sections: every guide sits in exactly one (GuidesHubTest). */
     public const GUIDE_GROUPS = [
-        'Static sites and hosts' => ['static-site-contact-form', 'html-form-to-email', 'javascript-contact-form', 'github-pages-contact-form', 'cloudflare-pages-contact-form', 'netlify-contact-form', 'vercel-contact-form', 'contact-form-without-php'],
+        'Static sites and hosts' => ['static-site-contact-form', 'html-form-to-email', 'html-form-mailto', 'javascript-contact-form', 'github-pages-contact-form', 'cloudflare-pages-contact-form', 'netlify-contact-form', 'vercel-contact-form', 'contact-form-without-php'],
         'Frameworks' => ['astro-contact-form', 'hugo-contact-form', 'eleventy-contact-form', 'react-contact-form', 'nextjs-contact-form', 'sveltekit-contact-form', 'nuxt-contact-form', 'gatsby-contact-form', 'jekyll-contact-form', 'angular-contact-form'],
         'AI coding tools and agents' => ['form-backend-for-ai-agents', 'claude-code-contact-form', 'cursor-contact-form', 'lovable-contact-form'],
         'Spam protection' => ['contact-form-spam', 'contact-form-honeypot'],

@@ -6,7 +6,9 @@ use App\Mail\SubmissionReceived;
 use App\Models\Form;
 use App\Models\Submission;
 use App\Models\User;
+use Illuminate\Contracts\Mail\Mailer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
@@ -224,7 +226,7 @@ class SubmitTest extends TestCase
     public function test_next_redirects_only_within_the_owners_site_or_the_sending_site(): void
     {
         Mail::fake();
-        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class); // more posts than the per-minute limit
+        $this->withoutMiddleware(ThrottleRequests::class); // more posts than the per-minute limit
         $form = Form::factory()->create(['site_url' => 'https://www.client-site.nl']);
         $post = fn (string $next, array $headers = []) => $this->post("/f/{$form->public_id}", ['message' => 'Hi', '_next' => $next], $headers);
 
@@ -307,7 +309,7 @@ class SubmitTest extends TestCase
     public function test_a_bad_email_gets_the_same_answer_whether_or_not_the_post_is_spam(): void
     {
         Mail::fake();
-        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
+        $this->withoutMiddleware(ThrottleRequests::class);
         $form = Form::factory()->create(['allowed_domains' => ['client-site.nl'], 'spam_words' => ['casino'], 'bot_check' => true]);
         $base = ['email' => 'nope', 'message' => 'Hello'];
         $answer = fn (array $input, array $headers = []) => $this->postJson("/f/{$form->public_id}", $input, $headers);
@@ -410,7 +412,7 @@ class SubmitTest extends TestCase
     {
         $form = Form::factory()->create(['store_submissions' => false]);
         $submission = $form->submissions()->create(['data' => ['message' => 'Retry me']]);
-        $mailer = \Mockery::mock(\Illuminate\Contracts\Mail\Mailer::class);
+        $mailer = \Mockery::mock(Mailer::class);
         $mailer->shouldReceive('send')->andThrow(new \RuntimeException('Cloudflare is down'));
 
         try {
@@ -476,7 +478,7 @@ class SubmitTest extends TestCase
     public function test_a_form_moved_from_formspark_keeps_its_honeypot_subject_and_reply_to(): void
     {
         Mail::fake();
-        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
+        $this->withoutMiddleware(ThrottleRequests::class);
         $form = Form::factory()->create();
 
         // Formspark's honeypot name catches a bot, in a form post and in JSON.
@@ -506,7 +508,7 @@ class SubmitTest extends TestCase
     public function test_a_form_moved_from_formsubmit_keeps_its_honeypot_and_drops_its_control_fields(): void
     {
         Mail::fake();
-        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
+        $this->withoutMiddleware(ThrottleRequests::class);
         $form = Form::factory()->create();
 
         // FormSubmit's _honey catches a bot, in a form post and in JSON.
@@ -530,7 +532,7 @@ class SubmitTest extends TestCase
     public function test_formspark_redirect_and_error_fields_follow_the_same_rules_as_next(): void
     {
         Mail::fake();
-        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
+        $this->withoutMiddleware(ThrottleRequests::class);
         $form = Form::factory()->create(['site_url' => 'https://client-site.nl']);
         $from = ['Referer' => 'https://client-site.nl/contact/form.html'];
 

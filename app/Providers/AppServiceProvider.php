@@ -2,16 +2,27 @@
 
 namespace App\Providers;
 
+use App\Listeners\RecordStripeCancellationFeedback;
 use App\Mail\CloudflareTransport;
+use App\Session\DatabaseSessionHandler;
+use App\Support\Mode;
 use App\Support\SecurityLog;
+use Illuminate\Auth\Events\Failed;
+use Illuminate\Auth\Events\Lockout;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
-use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Http\Request;
+use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Session;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Cashier\Cashier;
+use Laravel\Cashier\Events\WebhookHandled;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -24,11 +35,11 @@ class AppServiceProvider extends ServiceProvider
         // the subscription "past due". Cashier would switch the account off at that moment, over
         // as little as EUR 1. The forms keep working while Stripe retries the card; they stop when
         // Stripe gives up and cancels the subscription (Stripe dashboard, Billing, retry settings).
-        \Laravel\Cashier\Cashier::keepPastDueSubscriptionsActive();
+        Cashier::keepPastDueSubscriptionsActive();
 
         // Stripe's webhook route (POST /stripe/webhook) exists on the hosted service only. Set both
         // ways on every boot: the flag is static, so a self-hosted boot must not carry over to the next.
-        \Laravel\Cashier\Cashier::$registersRoutes = \App\Support\Mode::hosted();
+        Cashier::$registersRoutes = Mode::hosted();
     }
 
     /**
@@ -80,17 +91,20 @@ class AppServiceProvider extends ServiceProvider
         ]);
 
         // Session rows store no IP (App\Session\DatabaseSessionHandler): same driver name, so no .env change.
-        \Illuminate\Support\Facades\Session::extend('database', function ($app) {
+        Session::extend('database', function ($app) {
             $config = $app['config']['session'];
 
-            return new \App\Session\DatabaseSessionHandler($app['db']->connection($config['connection']), $config['table'], $config['lifetime'], $app);
+            return new DatabaseSessionHandler($app['db']->connection($config['connection']), $config['table'], $config['lifetime'], $app);
         });
 
         // Sign-ins for the security log (App\Support\SecurityLog). Only the account's id, never the typed address.
-        \Illuminate\Support\Facades\Event::listen(fn (\Illuminate\Auth\Events\Login $e) => SecurityLog::event('login.succeeded', ['user_id' => $e->user->getAuthIdentifier(), 'guard' => $e->guard]));
-        \Illuminate\Support\Facades\Event::listen(fn (\Illuminate\Auth\Events\Failed $e) => SecurityLog::event('login.failed', ['user_id' => $e->user?->getAuthIdentifier(), 'guard' => $e->guard]));
-        \Illuminate\Support\Facades\Event::listen(fn (\Illuminate\Auth\Events\Lockout $e) => SecurityLog::event('login.throttled'));
-        \Illuminate\Support\Facades\Event::listen(fn (\Illuminate\Auth\Events\PasswordReset $e) => SecurityLog::event('password.reset', ['user_id' => $e->user->getAuthIdentifier()]));
+        Event::listen(fn (Login $e) => SecurityLog::event('login.succeeded', ['user_id' => $e->user->getAuthIdentifier(), 'guard' => $e->guard]));
+        Event::listen(fn (Failed $e) => SecurityLog::event('login.failed', ['user_id' => $e->user?->getAuthIdentifier(), 'guard' => $e->guard]));
+        Event::listen(fn (Lockout $e) => SecurityLog::event('login.throttled'));
+        Event::listen(fn (PasswordReset $e) => SecurityLog::event('password.reset', ['user_id' => $e->user->getAuthIdentifier()]));
+
+        // Capture cancellations made inside the Stripe Billing Portal when feedback or a comment is included.
+        Event::listen(WebhookHandled::class, RecordStripeCancellationFeedback::class);
 
         // Our own wording for Laravel's two account emails, in place of "Hello!" and "Regards".
         VerifyEmail::toMailUsing(fn (object $notifiable, string $url) => (new MailMessage)

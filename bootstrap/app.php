@@ -1,8 +1,13 @@
 <?php
 
+use App\Http\Middleware\NoindexNonProduction;
+use App\Http\Middleware\TrustCloudflare;
+use App\Support\ExpiredSetupKey;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -12,9 +17,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        $middleware->append(\App\Http\Middleware\NoindexNonProduction::class);
-        // The visitor's own IP behind Cloudflare and Caddy, read from config at request time.
-        $middleware->replace(\Illuminate\Http\Middleware\TrustProxies::class, \App\Http\Middleware\TrustProxies::class);
+        // Read the visitor's real IP from CF-Connecting-IP before rate limiters or loggers run.
+        $middleware->prepend(TrustCloudflare::class);
+        $middleware->append(NoindexNonProduction::class);
         // Form endpoints receive posts from other people's sites, so there is no CSRF token.
         // Stripe signs its webhooks instead.
         $middleware->validateCsrfTokens(except: ['f/*', 'stripe/*']);
@@ -24,7 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(fn ($request) => $request->is('api/*', 'mcp'));
 
         // An agent's setup key that ran out says so and how to go on, instead of a bare "Unauthenticated."
-        $exceptions->render(function (\Illuminate\Auth\AuthenticationException $e, \Illuminate\Http\Request $request) {
-            return $request->is('api/*', 'mcp') ? \App\Support\ExpiredSetupKey::response($request) : null;
+        $exceptions->render(function (AuthenticationException $e, Request $request) {
+            return $request->is('api/*', 'mcp') ? ExpiredSetupKey::response($request) : null;
         });
     })->create();

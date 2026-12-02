@@ -52,7 +52,7 @@ class StartForm
         return ['claim' => $claim, 'claim_token' => $claimToken, 'setup_key' => $setupKey];
     }
 
-    /** @throws \Illuminate\Validation\ValidationException when the address is unconfirmed, or the trial has no room for another form or has ended */
+    /** @throws ValidationException when the address is unconfirmed, or the trial has no room for another form or has ended */
     public function claim(FormClaim $claim, User $user): Form
     {
         // The setup key can add recipients, whose confirmation emails go out in this account's name.

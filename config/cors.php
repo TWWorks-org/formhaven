@@ -15,7 +15,8 @@ return [
     |
     */
 
-    'paths' => ['api/*', 'sanctum/csrf-cookie', 'f/*'],
+    // Only public form submissions and their bot-check challenge accept cross-origin browser requests.
+    'paths' => ['f/*'],
 
     'allowed_methods' => ['*'],
 

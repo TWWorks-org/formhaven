@@ -1,5 +1,4 @@
 @import 'tailwindcss';
-@import './daisyui.css';
 @import '../../vendor/livewire/flux/dist/flux.css';
 
 @source "../views";
@@ -80,3 +79,108 @@ select:focus[data-flux-control] {
 .legal table { @apply mt-5 block w-full overflow-x-auto text-left text-sm; }
 .legal th { @apply border-b border-zinc-300 py-2 pr-4 font-medium; }
 .legal td { @apply border-b border-zinc-200 py-2 pr-4 align-top text-zinc-700; }
+
+/* Sovereign Vault ambient textures and motion utilities */
+.vault-dots {
+    background-image: radial-gradient(circle, rgba(255, 255, 255, 0.14) 1px, transparent 1px);
+    background-size: 24px 24px;
+    mask-image: radial-gradient(ellipse 85% 80% at 50% 40%, #000000 35%, transparent 100%);
+    -webkit-mask-image: radial-gradient(ellipse 85% 80% at 50% 40%, #000000 35%, transparent 100%);
+}
+
+.vault-scan {
+    background: radial-gradient(640px circle at 72% 35%, rgba(255, 255, 255, 0.06), transparent 65%);
+}
+
+.vault-led,
+.vault-led-amber {
+    position: relative;
+}
+
+.vault-led::after,
+.vault-led-amber::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 9999px;
+    pointer-events: none;
+    will-change: transform, opacity;
+}
+
+.vault-led::after {
+    background-color: inherit;
+    animation: vaultLedPulse 2.4s ease-out infinite;
+}
+
+.vault-led-amber::after {
+    background-color: rgba(245, 158, 11, 0.9);
+    animation: vaultLedPulse 2.2s ease-out infinite;
+}
+
+@keyframes vaultLedPulse {
+    0% { transform: scale(1); opacity: 0.55; }
+    65%, 100% { transform: scale(2.25); opacity: 0; }
+}
+
+.vault-marquee {
+    position: relative;
+    overflow: hidden;
+}
+
+.vault-marquee-track {
+    display: flex;
+    width: max-content;
+    will-change: transform;
+    animation: vaultMarquee 36s linear infinite;
+}
+
+.vault-marquee:hover .vault-marquee-track,
+.vault-marquee:focus-within .vault-marquee-track {
+    animation-play-state: paused;
+}
+
+@keyframes vaultMarquee {
+    0% { transform: translate3d(0, 0, 0); }
+    100% { transform: translate3d(-50%, 0, 0); }
+}
+
+.vault-slide-in {
+    animation: vaultSlideIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@keyframes vaultSlideIn {
+    from { opacity: 0; transform: translateY(-8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.vault-node-pop {
+    animation: vaultNodePop 0.2s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@keyframes vaultNodePop {
+    from { opacity: 0; transform: scale(0.84); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+.vault-progress {
+    transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .vault-led::after,
+    .vault-led-amber::after,
+    .vault-marquee-track,
+    .vault-slide-in,
+    .vault-node-pop {
+        animation: none !important;
+    }
+
+    .vault-led::after,
+    .vault-led-amber::after {
+        display: none;
+    }
+
+    .vault-progress {
+        transition: none !important;
+    }
+}

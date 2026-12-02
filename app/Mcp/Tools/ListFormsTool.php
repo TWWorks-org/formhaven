@@ -2,16 +2,20 @@
 
 namespace App\Mcp\Tools;
 
+use App\Models\Form;
 use App\Support\Bill;
+use App\Support\Mode;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
+use Laravel\Mcp\Server\Attributes\Title;
 use Laravel\Mcp\Server\Tool;
+use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
-#[\Laravel\Mcp\Server\Tools\Annotations\IsReadOnly]
-#[\Laravel\Mcp\Server\Attributes\Title('List forms')]
+#[IsReadOnly]
+#[Title('List forms')]
 #[Name('list_forms')]
 #[Description('List every form on the account with its id, endpoint URL, number of real (non-spam) submissions and health: what stops its messages reaching people and how to fix it. Each form also has a report block: last month and this month so far, with a line the site owner can paste into a client report. Plus the account limits and how it is billed.')]
 class ListFormsTool extends Tool
@@ -19,7 +23,7 @@ class ListFormsTool extends Tool
     /** The attribute above on the hosted service; a self-hosted install has no limits or bill. */
     public function description(): string
     {
-        return \App\Support\Mode::hosted()
+        return Mode::hosted()
             ? parent::description()
             : 'List every form on the account with its id, endpoint URL, number of real (non-spam) submissions and health: what stops its messages reaching people and how to fix it. Each form also has a report block: last month and this month so far, with a line the site owner can paste into a client report.';
     }
@@ -47,10 +51,7 @@ class ListFormsTool extends Tool
                     default => 'Owner account: no bill.',
                 },
             ] : 'No active subscription: forms are paused. The owner can subscribe at '.route('billing')),
-            'forms' => $user->formsForKey()
-                ->with(['recipients', 'deliveryFailures'])
-                ->withCount(['submissions' => fn ($q) => $q->where('spam', false)])
-                ->latest()->get()->map->toApi(),
+            'forms' => Form::apiForUser($user),
         ]);
     }
 

@@ -2,11 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\StartForm;
+use App\Models\FormClaim;
 use App\Models\User;
+use App\Support\Mode;
 use Illuminate\Auth\Events\Registered;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Laravel\Socialite\Facades\Socialite;
 use Throwable;
 
@@ -18,14 +23,21 @@ class GoogleLoginController extends Controller
         return filled(config('services.google.client_id')) && filled(config('services.google.client_secret'));
     }
 
-    public function redirect()
+    public function redirect(Request $request)
     {
         abort_unless(self::enabled(), 404);
+
+        $claim = $request->query('claim');
+        if (is_string($claim) && $claim !== '') {
+            $request->session()->put('claim_auto_activate', $claim);
+        } else {
+            $request->session()->forget('claim_auto_activate');
+        }
 
         return Socialite::driver('google')->redirect();
     }
 
-    public function callback()
+    public function callback(Request $request)
     {
         abort_unless(self::enabled(), 404);
 
@@ -61,9 +73,9 @@ class GoogleLoginController extends Controller
             DB::table('sessions')->where('user_id', $user->id)->delete();
         } elseif ($user) {
             $user->forceFill(['google_id' => $user->google_id ?? $google->getId()])->save();
-        } elseif (! \App\Support\Mode::registrationOpen()) {
+        } elseif (! Mode::registrationOpen()) {
             // A self-hosted install that takes no new accounts: Google signs existing ones in, never makes one.
-            return redirect()->route('login')->withErrors(['google' => \App\Support\Mode::registrationClosedMessage()]);
+            return redirect()->route('login')->withErrors(['google' => Mode::registrationClosedMessage()]);
         } else {
             $user = User::create([
                 'name' => $google->getName() ?: Str::before($email, '@'),
@@ -72,12 +84,28 @@ class GoogleLoginController extends Controller
                 'password' => Str::random(64),
             ]);
             // The button carries the terms notice, so pressing it is the acceptance. A self-hosted install has no terms.
-            $user->forceFill(['google_id' => $google->getId(), 'email_verified_at' => now(), 'terms_accepted_at' => \App\Support\Mode::hosted() ? now() : null, 'has_password' => false])->save();
+            $user->forceFill(['google_id' => $google->getId(), 'email_verified_at' => now(), 'terms_accepted_at' => Mode::hosted() ? now() : null, 'has_password' => false])->save();
             event(new Registered($user));
         }
 
         Auth::login($user, remember: true);
         request()->session()->regenerate();
+
+        $claimToken = $request->session()->pull('claim_auto_activate');
+        if (is_string($claimToken) && $claimToken !== '') {
+            $claim = FormClaim::findByClaimToken($claimToken);
+            if ($claim && ! $claim->isExpired() && ! $claim->isClaimed()) {
+                try {
+                    $form = app(StartForm::class)->claim($claim, $user);
+
+                    return redirect()->route('forms.show', $form)->with('status', 'Your form is active. Messages sent to it are stored and emailed to you.');
+                } catch (ValidationException $e) {
+                    return redirect()->route('claim.show', $claimToken)->withErrors(['claim' => collect($e->errors())->flatten()->first()]);
+                }
+            }
+
+            return redirect()->route('claim.show', $claimToken);
+        }
 
         return redirect()->intended(route('forms.index'));
     }

@@ -11,6 +11,7 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
+use Symfony\Component\Mime\Email;
 use Tests\TestCase;
 
 /** How our emails read: labels above answers, nothing a visitor typed turns into a link, and no stock Laravel wording. */
@@ -18,7 +19,7 @@ class MailFormatTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** @return array{0: string, 1: string, 2: \Symfony\Component\Mime\Email} html, text and the message as sent */
+    /** @return array{0: string, 1: string, 2: Email} html, text and the message as sent */
     private function send($mailable): array
     {
         Mail::to('owner@example.org')->sendNow($mailable);

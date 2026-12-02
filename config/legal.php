@@ -18,12 +18,17 @@ return [
     'updated' => '2026-11-29',
     // Where the business is run from and where submissions are stored. The privacy text each form
     // generates reads these; a test keeps them equal to resources/legal/dpa.md and subprocessors.md.
-    // The Dutch and German values fall back to the English one. The storage country in copy
+    // The other language values fall back to the English one. The storage country in copy
     // ("stored in Germany", "in the EU") is the last part of the English place (App\Support\Operator).
     'country' => [
         'en' => env('LEGAL_COUNTRY_EN'),
         'nl' => env('LEGAL_COUNTRY_NL') ?: env('LEGAL_COUNTRY_EN'),
         'de' => env('LEGAL_COUNTRY_DE') ?: env('LEGAL_COUNTRY_EN'),
+        'fr' => env('LEGAL_COUNTRY_FR') ?: env('LEGAL_COUNTRY_EN'),
+        'es' => env('LEGAL_COUNTRY_ES') ?: env('LEGAL_COUNTRY_EN'),
+        'it' => env('LEGAL_COUNTRY_IT') ?: env('LEGAL_COUNTRY_EN'),
+        'pt' => env('LEGAL_COUNTRY_PT') ?: env('LEGAL_COUNTRY_EN'),
+        'pl' => env('LEGAL_COUNTRY_PL') ?: env('LEGAL_COUNTRY_EN'),
     ],
     'hosting' => [
         'provider' => env('LEGAL_HOSTING_PROVIDER'),
@@ -31,6 +36,11 @@ return [
             'en' => env('LEGAL_HOSTING_PLACE_EN'),
             'nl' => env('LEGAL_HOSTING_PLACE_NL') ?: env('LEGAL_HOSTING_PLACE_EN'),
             'de' => env('LEGAL_HOSTING_PLACE_DE') ?: env('LEGAL_HOSTING_PLACE_EN'),
+            'fr' => env('LEGAL_HOSTING_PLACE_FR') ?: env('LEGAL_HOSTING_PLACE_EN'),
+            'es' => env('LEGAL_HOSTING_PLACE_ES') ?: env('LEGAL_HOSTING_PLACE_EN'),
+            'it' => env('LEGAL_HOSTING_PLACE_IT') ?: env('LEGAL_HOSTING_PLACE_EN'),
+            'pt' => env('LEGAL_HOSTING_PLACE_PT') ?: env('LEGAL_HOSTING_PLACE_EN'),
+            'pl' => env('LEGAL_HOSTING_PLACE_PL') ?: env('LEGAL_HOSTING_PLACE_EN'),
         ],
     ],
     // Who sends the emails (the mail provider), as named in the privacy text.

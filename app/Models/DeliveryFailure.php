@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Mail\DeliveryRefused;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
@@ -38,7 +39,7 @@ class DeliveryFailure extends Model
     public const NOT_REHEARSAL = 'not_rehearsal';
 
     /** Only the rehearsal refusals, which every other query leaves out. */
-    public static function rehearsals(): \Illuminate\Database\Eloquent\Builder
+    public static function rehearsals(): Builder
     {
         return static::withoutGlobalScope(self::NOT_REHEARSAL)->where('rehearsal', true);
     }
@@ -47,7 +48,7 @@ class DeliveryFailure extends Model
     {
         // A rehearsal refusal never happened: health, Send again's count, alerts' waiting count,
         // the monthly report and the admin pages must leave it out, including ones written later.
-        static::addGlobalScope(self::NOT_REHEARSAL, fn (\Illuminate\Database\Eloquent\Builder $query) => $query->where($query->qualifyColumn('rehearsal'), false));
+        static::addGlobalScope(self::NOT_REHEARSAL, fn (Builder $query) => $query->where($query->qualifyColumn('rehearsal'), false));
     }
 
     public function form(): BelongsTo

@@ -70,8 +70,8 @@ class CloudflareMailTest extends TestCase
     {
         Http::fake(['api.cloudflare.com/*' => Http::response(['success' => true, 'result' => []])]);
         $submission = $this->submission();
-        $submission->form->user->forceFill(['name' => "Evil <boss@bank.example>, \"x\"
-Bcc: a@b.example"])->save();
+        $submission->form->user->forceFill(['name' => 'Evil <boss@bank.example>, "x"
+Bcc: a@b.example'])->save();
         $client = $submission->form->recipients()->create(['email' => 'client@bakery.example']);
 
         Mail::to($client->email)->send(new SubmissionReceived($submission->fresh(), $client));
@@ -89,6 +89,7 @@ Bcc: a@b.example"])->save();
 
         Mail::to('owner@example.org')->send(new SubmissionReceived($submission));
     }
+
     /** @return \Throwable|null what the send threw */
     private function sendAndCatch(): ?\Throwable
     {

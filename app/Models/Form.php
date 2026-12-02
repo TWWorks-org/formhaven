@@ -2,13 +2,18 @@
 
 namespace App\Models;
 
+use App\Jobs\SyncFormQuantity;
+use App\Support\DidMyFormSend;
+use App\Support\Mode;
+use App\Support\MonthlyReport;
+use App\Support\SlackMessage;
+use App\Support\WebhookTarget;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use App\Support\SlackMessage;
-use App\Support\WebhookTarget;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
@@ -102,8 +107,8 @@ class Form extends Model
         // The bill follows the number of forms (config/billing.php), so every add or delete re-syncs it,
         // an hour later: a form created and deleted inside that hour never reaches Stripe.
         // A self-hosted install has no bill to sync.
-        $sync = fn (Form $form) => \App\Support\Mode::hosted()
-            ? \App\Jobs\SyncFormQuantity::dispatch($form->user_id)
+        $sync = fn (Form $form) => Mode::hosted()
+            ? SyncFormQuantity::dispatch($form->user_id)
                 ->delay(now()->addMinutes(config('billing.per_form.sync_delay_minutes')))
                 ->afterCommit()
             : null;
@@ -249,7 +254,7 @@ class Form extends Model
     public const QUIET_GAP_FACTOR = 4;
 
     /** A real message arrived: keep the running numbers the quiet check reads, and end a quiet spell. No extra query. */
-    public function noteMessage(\Illuminate\Support\Carbon $at): void
+    public function noteMessage(Carbon $at): void
     {
         $gap = $this->last_message_at ? max(0, (int) round($this->last_message_at->diffInHours($at))) : null;
 
@@ -267,7 +272,7 @@ class Form extends Model
     }
 
     /** Days without a message, when that is unusual for this form; else null. Nothing is stored: a message clears it. */
-    public function quietDays(): ?int
+    public function quietDays(?bool $withinPlan = null): ?int
     {
         if ($this->messages_total < self::QUIET_MIN_MESSAGES || ! $this->last_message_at) {
             return null;
@@ -277,7 +282,7 @@ class Form extends Model
         $limit = max(self::QUIET_MIN_DAYS * 24, self::QUIET_GAP_FACTOR * (int) $this->typical_gap_hours);
 
         // withinPlan() queries, so it runs only for the rare form that is past its limit.
-        return $silent > $limit && $this->withinPlan() ? (int) floor($silent / 24) : null;
+        return $silent > $limit && ($withinPlan ?? $this->withinPlan()) ? (int) floor($silent / 24) : null;
     }
 
     /** The QUIET problem's sentences, for health() and the quiet alert alike. @return array{message: string, fix: string} */
@@ -310,7 +315,7 @@ class Form extends Model
      *
      * @return array{status: 'ok'|'attention'|'quiet', problems: list<array{code: string, email: ?string, message: string, fix: string}>}
      */
-    public function health(): array
+    public function health(?bool $withinPlan = null): array
     {
         $problems = [];
         $failures = $this->deliveryFailures;
@@ -343,7 +348,7 @@ class Form extends Model
                 'fix' => 'Press the link in the email we sent you, or send it again from Settings.'];
         }
 
-        if ($this->monitor_refused_at !== null && \App\Support\DidMyFormSend::enabled($this)) {
+        if ($this->monitor_refused_at !== null && DidMyFormSend::enabled($this)) {
             $problems[] = ['code' => 'MONITOR_KEY_REFUSED', 'email' => null,
                 'message' => 'DidMyFormSend refused the key saved on this form, so the monitor is not receiving reports about its emails.',
                 'fix' => 'Paste a current key from the monitor\'s page on didmyformsend.com, or clear the DidMyFormSend key field under Settings.'];
@@ -351,7 +356,7 @@ class Form extends Model
 
         $urgent = $problems !== [];
 
-        if ($days = $this->quietDays()) {
+        if ($days = $this->quietDays($withinPlan)) {
             $problems[] = ['code' => 'QUIET', 'email' => null, ...$this->quietProblem($days)];
         }
 
@@ -432,14 +437,37 @@ class Form extends Model
     /** @return array{on: bool, key_prefix: ?string} */
     public function monitorSummary(): array
     {
-        $on = \App\Support\DidMyFormSend::enabled($this);
+        $on = DidMyFormSend::enabled($this);
 
         // A key the app key can no longer decrypt still reads as on, with no prefix.
-        return ['on' => $on, 'key_prefix' => $on ? rescue(fn () => \App\Support\DidMyFormSend::prefix((string) $this->monitor_key), null, false) : null];
+        return ['on' => $on, 'key_prefix' => $on ? rescue(fn () => DidMyFormSend::prefix((string) $this->monitor_key), null, false) : null];
+    }
+
+    /** Load every form the user's current key can reach in API shape without N+1 queries. */
+    public static function apiForUser(User $user): array
+    {
+        $forms = $user->formsForKey()
+            ->with(['recipients', 'deliveryFailures'])
+            ->withCount(['submissions' => fn ($q) => $q->where('spam', false)])
+            ->latest()
+            ->get()
+            ->each(fn (self $form) => $form->setRelation('user', $user));
+
+        if ($forms->isEmpty()) {
+            return [];
+        }
+
+        $reports = MonthlyReport::recentForForms($forms);
+        $covered = $user->coveredFormIds();
+
+        return $forms->map(fn (self $form) => $form->toApi(
+            $reports[$form->id] ?? null,
+            $covered === null || in_array($form->id, $covered, true),
+        ))->all();
     }
 
     /** The shape the API and MCP return. */
-    public function toApi(): array
+    public function toApi(?array $report = null, ?bool $withinPlan = null): array
     {
         return [
             'id' => $this->public_id,
@@ -459,7 +487,7 @@ class Form extends Model
             'bot_check' => $this->bot_check,
             'bot_check_script' => self::botCheckScript(),
             'spam_words' => $this->spam_words ?: [],
-            'paused' => ! $this->withinPlan(),
+            'paused' => ! ($withinPlan ?? $this->withinPlan()),
             'notify_owner' => $this->notify_owner,
             'sender_name' => $this->sender_name,
             // On: each confirmed recipient's emails link to a read-only page of this form's messages (its "messages_url").
@@ -473,9 +501,9 @@ class Form extends Model
             // The DidMyFormSend key is never returned: only whether one is saved and its first 8 characters.
             'monitor' => $this->monitorSummary(),
             // What stops messages reaching people, with the fix; status "ok" when nothing does.
-            'health' => $this->health(),
+            'health' => $this->health($withinPlan),
             // Last full month and this month so far, each with its numbers and a line for a client's report; null before counting started.
-            'report' => \App\Support\MonthlyReport::recent($this),
+            'report' => $report ?? MonthlyReport::recent($this),
             'submissions' => $this->submissions_count ?? $this->submissions()->where('spam', false)->count(),
             'created_at' => $this->created_at->toIso8601String(),
         ];

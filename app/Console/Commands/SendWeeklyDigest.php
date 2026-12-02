@@ -25,32 +25,33 @@ class SendWeeklyDigest extends Command
     {
         $sent = $skippedForCap = 0;
 
-        User::query()
+        $query = User::query()
             ->where('weekly_digest', true)
             ->whereNotNull('email_verified_at')
             ->where(fn ($q) => $q->whereNull('digest_sent_at')->orWhere('digest_sent_at', '<', now()->subDays(6)))
             ->whereHas('forms', fn ($q) => $q->where('messages_total', '>', 0))
-            ->when($this->option('user'), fn ($q, $id) => $q->whereKey($id))
-            ->orderBy('id')
-            ->each(function (User $user) use (&$sent, &$skippedForCap) {
-                if ($user->plan() === null) {
-                    return;
-                }
+            ->when($this->option('user'), fn ($q, $id) => $q->whereKey($id));
 
-                // The run's cap, then the day's summary mail budget (config mail.budget.summaries_per_day).
-                if ($sent >= self::MAX_PER_RUN || (! $this->option('dry-run') && ! MailBudget::tryTake(MailBudget::SUMMARIES))) {
-                    $skippedForCap++;
+        // By id, not by offset: updating digest_sent_at drops the user from this query while it runs.
+        foreach ($query->lazyById(200) as $user) {
+            if ($user->plan() === null) {
+                continue;
+            }
 
-                    return;
-                }
+            // The run's cap, then the day's summary mail budget (config mail.budget.summaries_per_day).
+            if ($sent >= self::MAX_PER_RUN || (! $this->option('dry-run') && ! MailBudget::tryTake(MailBudget::SUMMARIES))) {
+                $skippedForCap += 1 + (clone $query)->where('id', '>', $user->id)->count();
 
-                $sent++;
+                break;
+            }
 
-                if (! $this->option('dry-run')) {
-                    $user->forceFill(['digest_sent_at' => now()])->save();
-                    Mail::to($user->email)->queue(new WeeklyDigest($user));
-                }
-            });
+            $sent++;
+
+            if (! $this->option('dry-run')) {
+                $user->forceFill(['digest_sent_at' => now()])->save();
+                Mail::to($user->email)->queue(new WeeklyDigest($user));
+            }
+        }
 
         $verb = $this->option('dry-run') ? 'Would send' : 'Queued';
         $this->info("{$verb} {$sent} weekly summaries.".($skippedForCap ? " {$skippedForCap} left for the next run (cap ".self::MAX_PER_RUN.' a run, '.MailBudget::limit(MailBudget::SUMMARIES).' summary emails a day).' : ''));

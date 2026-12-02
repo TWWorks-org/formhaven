@@ -10,7 +10,11 @@ use App\Models\User;
 use App\Support\StripePayments;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\DB;
+use Stripe\ApiRequestor;
+use Stripe\HttpClient\ClientInterface;
 use Tests\TestCase;
 
 /** The operator's internal business report: hidden without its token, read-only, counts and amounts only. */
@@ -30,7 +34,7 @@ class InternalReportTest extends TestCase
         parent::setUp();
 
         CarbonImmutable::setTestNow('2026-11-25 12:00:00');
-        \Illuminate\Support\Carbon::setTestNow('2026-11-25 12:00:00');
+        Carbon::setTestNow('2026-11-25 12:00:00');
 
         config([
             'services.internal_report.token' => self::TOKEN,
@@ -163,7 +167,7 @@ class InternalReportTest extends TestCase
             ->assertJsonPath('paidCohorts', [])
             ->assertJsonPath('revenuePerCustomer', null)
             ->assertJsonPath('acquisition', null)
-            ->assertJsonPath('cancelReasons', null);
+            ->assertJsonPath('cancelReasons', []);
 
         $this->assertIsArray($response->json('notes'));
         $this->assertSame([], $this->askedFor, 'no customers, so Stripe is not asked');
@@ -288,7 +292,7 @@ class InternalReportTest extends TestCase
         $this->fakeStripe([$this->payment('cus_one', 500, '2026-11-03 10:00:00')]);
 
         $queries = [];
-        \Illuminate\Support\Facades\DB::listen(function ($query) use (&$queries) {
+        DB::listen(function ($query) use (&$queries) {
             $queries[] = $query->sql;
         });
 
@@ -335,7 +339,7 @@ class InternalReportTest extends TestCase
         $list = fn (array $data, string $url) => json_encode(['object' => 'list', 'data' => $data, 'has_more' => false, 'url' => $url]);
         $requests = [];
 
-        $http = new class($requests, $list, $at) implements \Stripe\HttpClient\ClientInterface
+        $http = new class($requests, $list, $at) implements ClientInterface
         {
             public function __construct(private array &$requests, private $list, private $at) {}
 
@@ -363,7 +367,7 @@ class InternalReportTest extends TestCase
             }
         };
 
-        \Stripe\ApiRequestor::setHttpClient($http);
+        ApiRequestor::setHttpClient($http);
 
         try {
             $this->report(['start' => $this->ms('2026-11-01 00:00:00'), 'end' => $this->ms('2026-11-25 00:00:00')])->assertOk()
@@ -373,7 +377,7 @@ class InternalReportTest extends TestCase
                 ->assertJsonPath('money.revenuePrev', 20)
                 ->assertJsonPath('revenuePerCustomer', 25);
         } finally {
-            \Stripe\ApiRequestor::setHttpClient(null);
+            ApiRequestor::setHttpClient(null);
         }
 
         $charges = array_values(array_filter($requests, fn ($r) => $r[0] === '/v1/charges'));
@@ -391,5 +395,147 @@ class InternalReportTest extends TestCase
 
         $response = $this->report()->assertOk()->assertJsonPath('money.revenue', null)->assertJsonPath('money.mrr', 5);
         $this->assertStringContainsString('no Stripe key is set', implode("\n", $response->json('notes')));
+    }
+
+    public function test_cancel_reasons_return_contract_shape_strip_pii_respect_range_and_exclude_owners(): void
+    {
+        $owner = $this->user('2026-11-01 08:00:00', ['email' => 'owner@example.com']);
+        $customer = $this->user('2026-11-01 09:00:00');
+        $trialUser = $this->user('2026-11-05 09:00:00');
+
+        // Owner cancellation must be excluded.
+        \App\Models\CancellationFeedback::create([
+            'user_id' => $owner->id,
+            'stripe_subscription_id' => 'sub_owner',
+            'reason_code' => 'too_expensive',
+            'comment' => 'Owner test cancellation should never appear in the report.',
+            'plan' => 'monthly',
+            'was_trial' => false,
+            'tenure_days' => 5,
+            'activation_count' => 2,
+            'source' => 'in_app',
+            'canceled_at' => '2026-11-15 10:00:00',
+        ]);
+
+        // Outside [start, end) range (before start, and equal to end which is exclusive).
+        \App\Models\CancellationFeedback::create([
+            'user_id' => $customer->id,
+            'stripe_subscription_id' => 'sub_old',
+            'reason_code' => 'not_using',
+            'comment' => 'Before range window.',
+            'plan' => 'monthly',
+            'was_trial' => false,
+            'tenure_days' => 10,
+            'activation_count' => 1,
+            'source' => 'in_app',
+            'canceled_at' => '2026-10-31 23:59:59',
+        ]);
+        \App\Models\CancellationFeedback::create([
+            'user_id' => $customer->id,
+            'stripe_subscription_id' => 'sub_end',
+            'reason_code' => 'not_using',
+            'comment' => 'At exact end timestamp (exclusive).',
+            'plan' => 'monthly',
+            'was_trial' => false,
+            'tenure_days' => 10,
+            'activation_count' => 1,
+            'source' => 'in_app',
+            'canceled_at' => '2026-11-25 00:00:00',
+        ]);
+
+        // Older in-range trial cancel with email & URL in comment that must be stripped.
+        \App\Models\CancellationFeedback::create([
+            'user_id' => $trialUser->id,
+            'stripe_subscription_id' => 'sub_trial_1',
+            'reason_code' => 'hard_to_use',
+            'comment' => 'Mail me at person@agency.example about https://agency.example/form setup.',
+            'plan' => 'monthly',
+            'was_trial' => true,
+            'tenure_days' => 3,
+            'activation_count' => 1,
+            'source' => 'in_app',
+            'canceled_at' => '2026-11-12 08:30:00',
+        ]);
+
+        // Newer in-range paid cancel, including a deleted-user row (user_id null).
+        \App\Models\CancellationFeedback::create([
+            'user_id' => null,
+            'stripe_subscription_id' => 'sub_paid_2',
+            'reason_code' => 'switched',
+            'comment' => 'Moved to another backend with built-in CRM sync at www.other.test.',
+            'plan' => 'yearly',
+            'was_trial' => false,
+            'tenure_days' => 42,
+            'activation_count' => 7,
+            'source' => 'stripe_portal',
+            'canceled_at' => '2026-11-20 14:00:00',
+        ]);
+
+        $response = $this->report([
+            'start' => $this->ms('2026-11-01 00:00:00'),
+            'end' => $this->ms('2026-11-25 00:00:00'),
+        ])->assertOk();
+
+        $reasons = $response->json('cancelReasons');
+        $this->assertCount(2, $reasons);
+
+        $this->assertSame([
+            'at' => $this->ms('2026-11-20 14:00:00'),
+            'kind' => 'cancel',
+            'reason' => '[switched | paid, day 42, yearly, 7 forms] Moved to another backend with built-in CRM sync at [url]',
+            'reasonCode' => 'switched',
+            'plan' => 'yearly',
+            'wasTrial' => false,
+            'tenureDays' => 42,
+            'activationCount' => 7,
+            'source' => 'stripe_portal',
+        ], $reasons[0]);
+
+        $this->assertSame([
+            'at' => $this->ms('2026-11-12 08:30:00'),
+            'kind' => 'trial_cancel',
+            'reason' => '[hard_to_use | trial, day 3, monthly, 1 form] Mail me at [address] about [url] setup.',
+            'reasonCode' => 'hard_to_use',
+            'plan' => 'monthly',
+            'wasTrial' => true,
+            'tenureDays' => 3,
+            'activationCount' => 1,
+            'source' => 'in_app',
+        ], $reasons[1]);
+
+        $body = $response->getContent();
+        $this->assertStringNotContainsString('person@agency.example', $body);
+        $this->assertStringNotContainsString('https://agency.example/form', $body);
+        $this->assertStringNotContainsString('www.other.test', $body);
+        $this->assertStringNotContainsString('cancelReasons is null', $body);
+    }
+
+    public function test_cancel_reasons_caps_at_50_newest_first(): void
+    {
+        $user = $this->user('2026-11-01 00:00:00');
+
+        foreach (range(1, 55) as $i) {
+            \App\Models\CancellationFeedback::create([
+                'user_id' => $user->id,
+                'stripe_subscription_id' => 'sub_cap_'.$i,
+                'reason_code' => 'finished',
+                'comment' => 'Finished project number '.$i.' with plenty of details for the team.',
+                'plan' => 'monthly',
+                'was_trial' => false,
+                'tenure_days' => $i,
+                'activation_count' => 2,
+                'source' => 'in_app',
+                'canceled_at' => CarbonImmutable::parse('2026-11-02 00:00:00', 'UTC')->addHours($i),
+            ]);
+        }
+
+        $reasons = $this->report([
+            'start' => $this->ms('2026-11-01 00:00:00'),
+            'end' => $this->ms('2026-11-25 00:00:00'),
+        ])->assertOk()->json('cancelReasons');
+
+        $this->assertCount(50, $reasons);
+        $this->assertSame(55, $reasons[0]['tenureDays']);
+        $this->assertSame(6, $reasons[49]['tenureDays']);
     }
 }

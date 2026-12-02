@@ -9,6 +9,7 @@ use App\Models\FormClaim;
 use App\Models\Submission;
 use App\Models\User;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The numbers on the owner's admin page, and the agent-start numbers `agents:report` prints, from one
@@ -152,6 +153,6 @@ class AdminStats
         $emails = config('billing.owner_emails');
 
         // Same test as User::isOwner(), so an owner address that is not verified counts as an outside account in both places.
-        return $emails ? User::whereIn(\Illuminate\Support\Facades\DB::raw('lower(email)'), $emails)->get()->filter->isOwner()->pluck('id')->all() : [];
+        return $emails ? User::whereIn(DB::raw('lower(email)'), $emails)->get()->filter->isOwner()->pluck('id')->all() : [];
     }
 }

@@ -1020,7 +1020,7 @@ new class extends Component {
             <p class="max-w-3xl text-sm text-zinc-600 dark:text-zinc-400">Paste the paragraph into the privacy page of the site this form is on. It is filled in from this form's settings, so copy it again after you change how long messages are kept.</p>
         </div>
         <div class="flex flex-wrap gap-2" role="tablist" aria-label="Language">
-            @foreach (['en' => 'English', 'nl' => 'Nederlands', 'de' => 'Deutsch'] as $code => $languageName)
+            @foreach (\App\Support\PrivacyText::LANGUAGE_NAMES as $code => $languageName)
                 <button type="button" role="tab" x-on:click="lang = '{{ $code }}'" x-bind:aria-selected="lang === '{{ $code }}'" x-bind:class="lang === '{{ $code }}' ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900' : 'border border-zinc-300 dark:border-zinc-600'" class="rounded-lg px-3 py-1.5 text-sm font-medium">{{ $languageName }}</button>
             @endforeach
         </div>

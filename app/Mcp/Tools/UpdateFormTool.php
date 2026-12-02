@@ -10,10 +10,12 @@ use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
+use Laravel\Mcp\Server\Attributes\Title;
 use Laravel\Mcp\Server\Tool;
+use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 
-#[\Laravel\Mcp\Server\Attributes\Title('Change form settings')]
-#[\Laravel\Mcp\Server\Tools\Annotations\IsDestructive(true)]
+#[Title('Change form settings')]
+#[IsDestructive(true)]
 #[Name('update_form')]
 #[Description('Change a form\'s name, website, thank-you page, how long submissions are kept (or keep none), its webhook, the sites allowed to post to it and its DidMyFormSend key. Send only the fields to change. Setting a webhook returns the signing secret for the FormHaven-Signature header. The key is never returned: the form shows monitor.on and monitor.key_prefix.')]
 class UpdateFormTool extends Tool

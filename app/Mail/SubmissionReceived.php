@@ -17,6 +17,8 @@ use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Mail\Mailables\Headers;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 /**
  * One submission, to the owner (no $recipient) or to one of the form's recipients.
@@ -88,7 +90,7 @@ class SubmissionReceived extends Mailable implements ShouldQueue
     {
         $name = trim(preg_replace(['/[<>"\\\\]/', '/[\x00-\x1f\x7f]+/', '/\s+/'], ['', ' ', ' '], $this->submission->form->name));
 
-        return $name === '' ? config('app.name') : \Illuminate\Support\Str::limit($name, 50, '').' via '.config('app.name');
+        return $name === '' ? config('app.name') : Str::limit($name, 50, '').' via '.config('app.name');
     }
 
     /**
@@ -145,7 +147,7 @@ class SubmissionReceived extends Mailable implements ShouldQueue
 
         // The owner's own address failed on a rehearsal: no refusal to record, nothing real to keep.
         if ($submission->rehearsal) {
-            \Illuminate\Support\Facades\Log::warning('Rehearsal email not delivered', ['form' => $submission->form?->public_id]);
+            Log::warning('Rehearsal email not delivered', ['form' => $submission->form?->public_id]);
             $submission->delete();
 
             return;

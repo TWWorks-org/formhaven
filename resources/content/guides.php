@@ -1,5 +1,16 @@
 <?php
 
+use App\Actions\FormSpamSettings;
+use App\Actions\ReceiveSubmission;
+use App\Actions\StartForm;
+use App\Mcp\Servers\FormHavenServer;
+use App\Models\Form;
+use App\Models\FormRecipient;
+use App\Support\ApiIndex;
+use App\Support\Bill;
+use App\Support\FormSnippets;
+use App\Support\PrivacyText;
+
 // Setup guides per stack, one page each at /guides/{slug}, rendered by
 // resources/views/content/guide.blade.php. {endpoint} is replaced with the
 // example form address. Every page carries its own code, steps and questions:
@@ -276,7 +287,7 @@ return [
                 'heading' => 'What Lovable should end up with',
                 'file' => 'ContactForm.tsx',
                 'text' => 'If you would rather check the code, or write it yourself, this is the shape in React: a normal form, sent with fetch, showing the answer under the button. Without JavaScript it still posts the normal way.',
-                'code' => \App\Support\FormSnippets::react('{endpoint}'),
+                'code' => FormSnippets::react('{endpoint}'),
             ],
             [
                 'heading' => 'Stop bots that skip the hidden field',
@@ -354,7 +365,7 @@ return [
         'file' => 'kontakt.html',
         'code' => (function () {
             // The line above the button is the one the dashboard hands out for German sites.
-            $notice = explode(' <a ', \App\Support\PrivacyText::for(new \App\Models\Form(['retention_days' => \App\Models\Form::DEFAULT_RETENTION_DAYS, 'store_submissions' => true]), 'de')['form_notice_html'], 2);
+            $notice = explode(' <a ', PrivacyText::for(new Form(['retention_days' => Form::DEFAULT_RETENTION_DAYS, 'store_submissions' => true]), 'de')['form_notice_html'], 2);
 
             return [
                 '<form action="{endpoint}" method="POST">',
@@ -370,24 +381,24 @@ return [
         })(),
         'steps' => [
             ['Formular-Adresse holen', 'Leg ein Konto an, erstell ein Formular und setz seine Adresse ins action-Attribut. Arbeitest du mit einem Coding-Agenten wie Claude Code, legt er das Formular auch ohne Konto an: Du bekommst einen Link und klickst auf Activate.'],
-            ['Aufbewahrung festlegen', 'Pro Formular wählst du 1 bis 365 Tage, Standard sind '.\App\Models\Form::DEFAULT_RETENTION_DAYS.'. Oder du speicherst gar nichts: Dann geht jede Nachricht nur per E-Mail raus, und die Antworten werden gelöscht, sobald die E-Mail verschickt ist. Kommt sie nicht an, bleibt die Nachricht bis zum Ende der Frist liegen, damit du sie erneut senden kannst.'],
+            ['Aufbewahrung festlegen', 'Pro Formular wählst du 1 bis 365 Tage, Standard sind '.Form::DEFAULT_RETENTION_DAYS.'. Oder du speicherst gar nichts: Dann geht jede Nachricht nur per E-Mail raus, und die Antworten werden gelöscht, sobald die E-Mail verschickt ist. Kommt sie nicht an, bleibt die Nachricht bis zum Ende der Frist liegen, damit du sie erneut senden kannst.'],
             ['Der AVV ist schon dabei', 'Unser Vertrag zur Auftragsverarbeitung gilt automatisch für jedes Konto, auch im Test, ohne Formular und ohne Unterschrift. Er ist auf Englisch. Ein unterschriebenes Exemplar schicken wir dir per E-Mail.'],
             ['Absatz in die Datenschutzerklärung', 'Zu jedem Formular gibt dir das Dashboard den passenden Absatz auf Deutsch, ausgefüllt mit den Einstellungen dieses Formulars. Geh ihn mit deinem Kunden durch, bevor die Seite online geht.'],
         ],
         'variants' => [
             [
                 'heading' => 'Der Absatz für die Datenschutzerklärung',
-                'text' => 'So sieht er für ein Formular aus, das Nachrichten '.\App\Models\Form::DEFAULT_RETENTION_DAYS.' Tage aufbewahrt. Im Dashboard bekommst du ihn mit den Einstellungen deines Formulars, dein Agent holt ihn über unseren MCP-Server. Er spricht die Besucher mit Sie an, wie die meisten Datenschutzerklärungen. Er ist ein Entwurf zum Prüfen, keine Rechtsberatung.',
+                'text' => 'So sieht er für ein Formular aus, das Nachrichten '.Form::DEFAULT_RETENTION_DAYS.' Tage aufbewahrt. Im Dashboard bekommst du ihn mit den Einstellungen deines Formulars, dein Agent holt ihn über unseren MCP-Server. Er spricht die Besucher mit Sie an, wie die meisten Datenschutzerklärungen. Er ist ein Entwurf zum Prüfen, keine Rechtsberatung.',
                 'file' => 'Datenschutzerklärung: Kontaktformular',
                 'code' => (function () {
-                    $text = \App\Support\PrivacyText::for(new \App\Models\Form(['retention_days' => \App\Models\Form::DEFAULT_RETENTION_DAYS, 'store_submissions' => true]), 'de');
+                    $text = PrivacyText::for(new Form(['retention_days' => Form::DEFAULT_RETENTION_DAYS, 'store_submissions' => true]), 'de');
 
                     return [$text['heading'], '', ...explode("\n", wordwrap($text['paragraph'], 72))];
                 })(),
             ],
             [
                 'heading' => 'Die Anfragen gehen direkt an deinen Kunden',
-                'text' => 'Bis zu '.\App\Models\FormRecipient::MAX_PER_FORM.' weitere Adressen pro Formular. Jede bestätigt zuerst per Link. Dein Kunde bekommt die Nachrichten mit deinem Namen als Absender und ohne FormHaven-Branding, und mit Antworten landet er direkt beim Besucher. Im Dashboard steht das unter Send to your client, oder du sagst es deinem Agenten.',
+                'text' => 'Bis zu '.FormRecipient::MAX_PER_FORM.' weitere Adressen pro Formular. Jede bestätigt zuerst per Link. Dein Kunde bekommt die Nachrichten mit deinem Namen als Absender und ohne FormHaven-Branding, und mit Antworten landet er direkt beim Besucher. Im Dashboard steht das unter Send to your client, oder du sagst es deinem Agenten.',
                 'file' => 'Prompt für deinen Agenten',
                 'code' => [
                     'Schick die Nachrichten des Kontaktformulars zusätzlich an',
@@ -421,7 +432,7 @@ return [
             ['Merke ich, wenn Anfragen nicht mehr ankommen?', 'Lehnt das Postfach deines Kunden oder eine andere Adresse am Formular eine Nachricht ab, schreiben wir dir, höchstens einmal am Tag pro Adresse. Die abgelehnte Nachricht bleibt gespeichert, und sobald das Postfach wieder funktioniert, schickst du sie mit einem Klick erneut. Bekommt ein Formular ungewöhnlich lange keine Nachricht, zeigt das Dashboard das an, und deine Zusammenfassung am Montag nennt es. Landet eine Nachricht im Spamordner, sehen wir das nicht.'],
             ['Kann ich das für eine Arztpraxis nutzen?', 'Laut unserem AVV gehören Gesundheitsdaten und andere besondere Kategorien nach Art. 9 DSGVO nicht in FormHaven. Verschlüsselt ist die Übertragung, gespeicherte Nachrichten werden nicht eigens verschlüsselt. Ob ein Formular auf einer Praxisseite solche Daten erfasst, klärst du mit deinem Kunden oder seinem Datenschutzberater, bevor du es dort einsetzt.'],
             ['Brauche ich eine Checkbox für die Einwilligung?', 'Nicht unbedingt. Art. 6 Abs. 1 DSGVO nennt sechs Rechtsgrundlagen, die Einwilligung ist nur eine davon. Viele Kontaktformulare stützen sich auf eine andere, etwa die Beantwortung einer Anfrage. Welche für die Seite passt, entscheidest du mit deinem Kunden oder einem Berater. Diese Seite ist keine Rechtsberatung.'],
-            ['Was kostet das?', config('billing.trial_days').' Tage kostenlos testen, ohne Karte. Danach '.\App\Support\Bill::formatDe(config('billing.per_form.monthly_eur')).' pro Formular im Monat oder '.\App\Support\Bill::formatDe(config('billing.per_form.yearly_eur')).' pro Formular und Jahr, ab dem '.(config('billing.per_form.full_price_forms') + 1).'. Formular '.\App\Support\Bill::formatDe(config('billing.per_form.lower_monthly_eur')).' pro Monat. Jedes Formular bringt '.number_format(config('billing.per_form.submissions'), 0, ',', '.').' Nachrichten im Monat mit, Spam zählt nicht. Abgerechnet werden mindestens '.config('billing.per_form.min_forms').' Formulare, also ab '.\App\Support\Bill::formatDe(\App\Support\Bill::monthly(config('billing.per_form.min_forms'))).' im Monat.'],
+            ['Was kostet das?', config('billing.trial_days').' Tage kostenlos testen, ohne Karte. Danach '.Bill::formatDe(config('billing.per_form.monthly_eur')).' pro Formular im Monat oder '.Bill::formatDe(config('billing.per_form.yearly_eur')).' pro Formular und Jahr, ab dem '.(config('billing.per_form.full_price_forms') + 1).'. Formular '.Bill::formatDe(config('billing.per_form.lower_monthly_eur')).' pro Monat. Jedes Formular bringt '.number_format(config('billing.per_form.submissions'), 0, ',', '.').' Nachrichten im Monat mit, Spam zählt nicht. Abgerechnet werden mindestens '.config('billing.per_form.min_forms').' Formulare, also ab '.Bill::formatDe(Bill::monthly(config('billing.per_form.min_forms'))).' im Monat.'],
             ['Gibt es FormHaven auf Deutsch?', 'Auf Deutsch bekommst du den Absatz für die Datenschutzerklärung und diese Seite. Anmeldung, Dashboard, AVV und die E-Mails sind auf Englisch, auch die Mails an deinen Kunden. Die Hinweiszeile über dem Senden-Button steht schon auf Deutsch im Code oben.'],
         ],
         'related' => [['guides.show', 'gdpr-compliant-contact-form', 'GDPR compliant contact form', 'Dieselbe Anleitung auf Englisch']],
@@ -475,7 +486,7 @@ return [
                     'if (!result.ok) {',
                     '  for (const error of result.errors) {',
                     '    const input = error.field && form.elements[error.field];',
-                    "    if (input) input.setCustomValidity(error.message);",
+                    '    if (input) input.setCustomValidity(error.message);',
                     '  }',
                     '  form.reportValidity();',
                     '}',
@@ -1000,20 +1011,20 @@ return [
             ['Reserve the form', 'One POST to {start} with a name. The answer holds the form address, a link for the site owner and a setup key. No account or key is needed.'],
             ['Wire it into the site', 'The agent puts the address in the form\'s action straight away. Until the owner switches it on, a post gets a FORM_NOT_ACTIVE answer and nothing is stored.'],
             ['The owner presses Activate', 'You open the link, create an account or log in, and press one button. The link works for 7 days.'],
-            ['The agent finishes the setup', 'The setup key now works as an API key on the REST API and the MCP server at {mcp}: settings, code per stack, the privacy text and the submissions. It works for '.\App\Actions\StartForm::setupKeyDays().' days; after that, you create an API key in the dashboard.'],
+            ['The agent finishes the setup', 'The setup key now works as an API key on the REST API and the MCP server at {mcp}: settings, code per stack, the privacy text and the submissions. It works for '.StartForm::setupKeyDays().' days; after that, you create an API key in the dashboard.'],
         ],
         'variants' => [
             [
                 'heading' => 'Every MCP tool',
                 'text' => 'Connect any MCP client to the server with an API key, or with the setup key once the form is active. This list is read from the server itself.',
                 'file' => 'MCP tools',
-                'code' => \App\Support\ApiIndex::block(\App\Mcp\Servers\FormHavenServer::tools()),
+                'code' => ApiIndex::block(FormHavenServer::tools()),
             ],
             [
                 'heading' => 'Every REST route',
                 'text' => 'Send the key as Authorization: Bearer on every route except the start request. Errors come back as JSON with a message field.',
                 'file' => 'REST API',
-                'code' => \App\Support\ApiIndex::lines(),
+                'code' => ApiIndex::lines(),
             ],
             [
                 'heading' => 'Connect the MCP server',
@@ -1039,7 +1050,7 @@ return [
             ],
         ],
         'faq' => [
-            ['Does the agent need an account or an API key?', 'No. It starts the form without one. The setup key it gets back works as an API key for '.\App\Actions\StartForm::setupKeyDays().' days once you have switched the form on. After that, create an API key on the API keys page and give it to the agent.'],
+            ['Does the agent need an account or an API key?', 'No. It starts the form without one. The setup key it gets back works as an API key for '.StartForm::setupKeyDays().' days once you have switched the form on. After that, create an API key on the API keys page and give it to the agent.'],
             ['Why does a person have to press Activate?', 'So nothing a visitor sends is stored before someone has an account and has accepted our terms and data processing agreement, and so we never email an address a stranger typed in.'],
             ['What if nobody presses Activate?', 'After 7 days the reservation lapses and the address stops answering. The agent can start a new one.'],
             ['Which agents does it work with?', 'Any agent that can send an HTTP request: Claude Code, Cursor, Codex and others. For the MCP tools, any client that supports remote MCP servers over HTTP, either with a Bearer header or by signing in with OAuth.'],
@@ -1074,7 +1085,7 @@ return [
         'variants' => [
             [
                 'heading' => 'Let it change settings afterwards',
-                'text' => 'Once the form is active, the setup key Claude Code got works on our MCP server for '.\App\Actions\StartForm::setupKeyDays().' days. Add it once and ask in plain words: keep messages 90 days, send copies to my client, give me the privacy text in Dutch.',
+                'text' => 'Once the form is active, the setup key Claude Code got works on our MCP server for '.StartForm::setupKeyDays().' days. Add it once and ask in plain words: keep messages 90 days, send copies to my client, give me the privacy text in Dutch.',
                 'file' => 'Terminal',
                 'code' => [
                     'claude mcp add --transport http formhaven {mcp} \\',
@@ -1093,7 +1104,7 @@ return [
             ],
         ],
         'faq' => [
-            ['Do I need an API key first?', 'No. Claude Code starts the form without one, and the key it gets works for '.\App\Actions\StartForm::setupKeyDays().' days once you have pressed Activate. For longer, create a key in the dashboard and connect it yourself.'],
+            ['Do I need an API key first?', 'No. Claude Code starts the form without one, and the key it gets works for '.StartForm::setupKeyDays().' days once you have pressed Activate. For longer, create a key in the dashboard and connect it yourself.'],
             ['What does Claude Code change in my site?', 'The contact form\'s action address, the names of its inputs and one hidden input that traps bots. If you ask for it, the privacy page too. Review the diff like any other change.'],
             ['Does it work with any framework?', 'Yes. The form posts to FormHaven, so it works in plain HTML, Astro, Next.js, Hugo or anything else that renders a form. Ask for React and it can fetch a ready component.'],
             ['Can my client get the messages?', 'Yes. Add up to 5 more addresses to the form. Each one confirms by a link first, and their copy carries no FormHaven branding.'],
@@ -1145,7 +1156,7 @@ return [
         ],
         'faq' => [
             ['Where does Cursor read the MCP config from?', 'From .cursor/mcp.json in the project, or ~/.cursor/mcp.json in your home folder, according to Cursor\'s MCP documentation (cursor.com/docs/context/mcp). ${env:NAME} is filled in from your environment.'],
-            ['Which key goes in the config?', 'The setup key the agent got when it reserved the form, for '.\App\Actions\StartForm::setupKeyDays().' days after you have pressed Activate, or a key you create on the API keys page of the dashboard, which does not expire.'],
+            ['Which key goes in the config?', 'The setup key the agent got when it reserved the form, for '.StartForm::setupKeyDays().' days after you have pressed Activate, or a key you create on the API keys page of the dashboard, which does not expire.'],
             ['Does Cursor need an account with you first?', 'No. The agent starts the form without one; you create the account when you press Activate.'],
             ['Where is the data stored?', 'On our server at Hetzner in Falkenstein, Germany, for as long as you set per form, or not at all. A data processing agreement covers every account.'],
         ],
@@ -1154,15 +1165,15 @@ return [
 
     'contact-form-privacy-policy' => [
         'name' => 'Contact form privacy policy',
-        'title' => 'Contact form privacy policy text, in English, Dutch and German',
-        'description' => 'The paragraph your privacy policy needs for a contact form: what is collected, why, who processes it and how long it is kept. Copy it in three languages.',
+        'title' => 'Contact form privacy policy text, in 8 languages',
+        'description' => 'The paragraph your privacy policy needs for a contact form: what is collected, why, who processes it and how long it is kept. Copy it in 8 languages.',
         'h1' => 'The privacy policy paragraph for your contact form',
-        'intro' => 'A contact form collects personal data, so your privacy policy should say what happens to it. Here is the paragraph for a form on FormHaven, in English, Dutch and German. Each form in your dashboard gives you one filled in from its own settings.',
-        'card' => 'The paragraph to copy, in three languages',
+        'intro' => 'A contact form collects personal data, so your privacy policy should say what happens to it. Here is the paragraph for a form on FormHaven, in English, Dutch, German, French, Spanish, Italian, Portuguese and Polish. Each form in your dashboard gives you one filled in from its own settings.',
+        'card' => 'The paragraph to copy, in 8 languages',
         'file' => 'Privacy policy: contact form',
         'steps_heading' => 'What each part is for',
         'code' => (function () {
-            $text = \App\Support\PrivacyText::for(new \App\Models\Form(['retention_days' => \App\Models\Form::DEFAULT_RETENTION_DAYS, 'store_submissions' => true]), 'en');
+            $text = PrivacyText::for(new Form(['retention_days' => Form::DEFAULT_RETENTION_DAYS, 'store_submissions' => true]), 'en');
 
             return [$text['heading'], '', ...explode("\n", wordwrap($text['paragraph'], 72))];
         })(),
@@ -1178,7 +1189,7 @@ return [
                 'text' => 'For a site whose privacy policy is in Dutch. The dashboard gives you this text with your form\'s own retention filled in.',
                 'file' => 'Privacyverklaring: contactformulier',
                 'code' => (function () {
-                    $text = \App\Support\PrivacyText::for(new \App\Models\Form(['retention_days' => \App\Models\Form::DEFAULT_RETENTION_DAYS, 'store_submissions' => true]), 'nl');
+                    $text = PrivacyText::for(new Form(['retention_days' => Form::DEFAULT_RETENTION_DAYS, 'store_submissions' => true]), 'nl');
 
                     return [$text['heading'], '', ...explode("\n", wordwrap($text['paragraph'], 72))];
                 })(),
@@ -1188,7 +1199,57 @@ return [
                 'text' => 'For a site whose privacy policy is in German.',
                 'file' => 'Datenschutzerklärung: Kontaktformular',
                 'code' => (function () {
-                    $text = \App\Support\PrivacyText::for(new \App\Models\Form(['retention_days' => \App\Models\Form::DEFAULT_RETENTION_DAYS, 'store_submissions' => true]), 'de');
+                    $text = PrivacyText::for(new Form(['retention_days' => Form::DEFAULT_RETENTION_DAYS, 'store_submissions' => true]), 'de');
+
+                    return [$text['heading'], '', ...explode("\n", wordwrap($text['paragraph'], 72))];
+                })(),
+            ],
+            [
+                'heading' => 'In French',
+                'text' => 'For a site whose privacy policy is in French.',
+                'file' => 'Politique de confidentialité : formulaire de contact',
+                'code' => (function () {
+                    $text = PrivacyText::for(new Form(['retention_days' => Form::DEFAULT_RETENTION_DAYS, 'store_submissions' => true]), 'fr');
+
+                    return [$text['heading'], '', ...explode("\n", wordwrap($text['paragraph'], 72))];
+                })(),
+            ],
+            [
+                'heading' => 'In Spanish',
+                'text' => 'For a site whose privacy policy is in Spanish.',
+                'file' => 'Política de privacidad: formulario de contacto',
+                'code' => (function () {
+                    $text = PrivacyText::for(new Form(['retention_days' => Form::DEFAULT_RETENTION_DAYS, 'store_submissions' => true]), 'es');
+
+                    return [$text['heading'], '', ...explode("\n", wordwrap($text['paragraph'], 72))];
+                })(),
+            ],
+            [
+                'heading' => 'In Italian',
+                'text' => 'For a site whose privacy policy is in Italian.',
+                'file' => 'Informativa sulla privacy: modulo di contatto',
+                'code' => (function () {
+                    $text = PrivacyText::for(new Form(['retention_days' => Form::DEFAULT_RETENTION_DAYS, 'store_submissions' => true]), 'it');
+
+                    return [$text['heading'], '', ...explode("\n", wordwrap($text['paragraph'], 72))];
+                })(),
+            ],
+            [
+                'heading' => 'In Portuguese',
+                'text' => 'For a site whose privacy policy is in Portuguese.',
+                'file' => 'Política de privacidade: formulário de contacto',
+                'code' => (function () {
+                    $text = PrivacyText::for(new Form(['retention_days' => Form::DEFAULT_RETENTION_DAYS, 'store_submissions' => true]), 'pt');
+
+                    return [$text['heading'], '', ...explode("\n", wordwrap($text['paragraph'], 72))];
+                })(),
+            ],
+            [
+                'heading' => 'In Polish',
+                'text' => 'For a site whose privacy policy is in Polish.',
+                'file' => 'Polityka prywatności: formularz kontaktowy',
+                'code' => (function () {
+                    $text = PrivacyText::for(new Form(['retention_days' => Form::DEFAULT_RETENTION_DAYS, 'store_submissions' => true]), 'pl');
 
                     return [$text['heading'], '', ...explode("\n", wordwrap($text['paragraph'], 72))];
                 })(),
@@ -1206,7 +1267,7 @@ return [
         'faq' => [
             ['Is this legal advice?', 'No. It is a starting point written for a form on FormHaven. Check it against the rest of your privacy policy, or have your adviser do so.'],
             ['Do I need a consent checkbox?', 'Not always. Consent is one of six lawful bases in Article 6(1) GDPR, and many contact forms rely on another, such as answering a request the visitor made.'],
-            ['Can my agent add it for me?', 'Yes. An agent connected to our MCP server can fetch the text for your form in any of the three languages and add it to your privacy page.'],
+            ['Can my agent add it for me?', 'Yes. An agent connected to our MCP server can fetch the text for your form in any of the eight languages and add it to your privacy page.'],
             ['What if I set the form to keep nothing?', 'Then the text says FormHaven deletes the answers as soon as the email to you is sent. The dashboard\'s version always follows the form\'s setting.'],
             ['Where is the data stored?', 'On our server at Hetzner in Falkenstein, Germany.'],
         ],
@@ -1405,7 +1466,7 @@ return [
             ],
         ],
         'faq' => [
-            ['Why not keep Netlify Forms?', 'If the site stays on Netlify and nobody asks where the messages live, it does the job. FormHaven adds storage in Germany with a retention period per form, copies to your client without our branding, and the privacy-policy paragraph for the form in English, Dutch and German.'],
+            ['Why not keep Netlify Forms?', 'If the site stays on Netlify and nobody asks where the messages live, it does the job. FormHaven adds storage in Germany with a retention period per form, copies to your client without our branding, and the privacy-policy paragraph for the form in eight languages.'],
             ['Do I need a Netlify Function?', 'No. The form posts straight from the visitor\'s browser to FormHaven. Nothing runs on Netlify when a visitor presses Send.'],
             ['Does the form keep working if the site moves?', 'Yes. The address does not depend on the host, so the same form works on Vercel, Cloudflare Pages, GitHub Pages or your own server.'],
             ['Can my client get the messages instead of me?', 'Yes. Add up to 5 more addresses to the form. Each one confirms by a link first, and their copy carries no FormHaven branding. You can turn your own copy off.'],
@@ -2114,7 +2175,7 @@ return [
             ['Why does my page show the include tag as text?', 'The file has no front matter. Jekyll only runs Liquid in files that start with a front matter block, so add two lines of --- at the top, even with nothing between them.'],
             ['Can I put the form in a blog post?', 'Yes. Posts run Liquid too, so {% include contact-form.html %} works in a file in _posts as it does on a page.'],
             ['How do I answer a message?', 'Press Reply in the email. The address the visitor typed in the email field is set as the reply address.'],
-            ['Can my client get the messages instead of me?', 'Yes. Add up to '.\App\Models\FormRecipient::MAX_PER_FORM.' more addresses to the form. Each one confirms by a link first, and their copy carries no FormHaven branding. You can turn your own copy off.'],
+            ['Can my client get the messages instead of me?', 'Yes. Add up to '.FormRecipient::MAX_PER_FORM.' more addresses to the form. Each one confirms by a link first, and their copy carries no FormHaven branding. You can turn your own copy off.'],
         ],
         'related' => [['guides.show', 'github-pages-contact-form', 'GitHub Pages contact form', 'Hosting the Jekyll site on github.io']],
     ],
@@ -2240,7 +2301,7 @@ return [
             ['Can I use Reactive Forms or ngModel instead?', 'Yes. Send your form model as the body instead of the FormData object, and keep an empty _gotcha key in it. With the bot check on, also send the value of the _botcheck input that the script adds to the form element when it is sent.'],
             ['Do I need a proxy or a CORS setting?', 'No. Form addresses accept requests from any website, so HttpClient can post from your own domain, a preview deployment or ng serve on localhost.'],
             ['Is the form address a secret?', 'No. It is meant to sit in your bundle: it can receive messages, never read them. Spam filtering and the allowed sites setting decide what reaches you.'],
-            ['Can my client get the messages instead of me?', 'Yes. Add up to '.\App\Models\FormRecipient::MAX_PER_FORM.' more addresses to the form. Each one confirms by a link first, and their copy carries no FormHaven branding. You can turn your own copy off.'],
+            ['Can my client get the messages instead of me?', 'Yes. Add up to '.FormRecipient::MAX_PER_FORM.' more addresses to the form. Each one confirms by a link first, and their copy carries no FormHaven branding. You can turn your own copy off.'],
             ['Where is the data stored?', 'On our servers in the EU, for 1 to 365 days as you choose per form, or not at all: then each message is emailed and its answers deleted. A data processing agreement covers every account.'],
         ],
         'related' => [
@@ -2273,7 +2334,7 @@ return [
             ['A hidden trap field', 'The _gotcha input is hidden from people. A bot that fills in every field fills that one in too, and its message goes straight to spam.'],
             ['Only your own sites', 'List your domains in the form\'s settings, and a copy of your form posted from any other site goes to spam. A domain covers its subdomains, and localhost always passes so you can test.'],
             ['An invisible bot check', 'The visitor\'s browser solves a small puzzle before the form sends. A bot that posts to the address without loading your page has no answer to send. No cookies, nothing to click.'],
-            ['What the message says', 'Forum link code such as [url=], more than '.\App\Actions\ReceiveSubmission::MAX_LINKS.' links in one message, or one of your own spam words sends it to spam.'],
+            ['What the message says', 'Forum link code such as [url=], more than '.ReceiveSubmission::MAX_LINKS.' links in one message, or one of your own spam words sends it to spam.'],
         ],
         'variants' => [
             [
@@ -2295,7 +2356,7 @@ return [
             [
                 'heading' => 'Spam words and Block this sender',
                 'file' => 'Terminal',
-                'text' => 'Each form takes up to '.\App\Actions\FormSpamSettings::MAX_WORDS.' spam words and blocked senders together, in the dashboard or with one API call. The email you get for each message has a Block this sender link: it moves that message to spam and adds the sender\'s company domain to the list, or only the address when it is at a shared provider such as gmail.com.',
+                'text' => 'Each form takes up to '.FormSpamSettings::MAX_WORDS.' spam words and blocked senders together, in the dashboard or with one API call. The email you get for each message has a Block this sender link: it moves that message to spam and adds the sender\'s company domain to the list, or only the address when it is at a shared provider such as gmail.com.',
                 'code' => [
                     'curl -X PATCH {api}/YOUR_FORM_ID \\',
                     '  -H "Authorization: Bearer YOUR_API_KEY" \\',
@@ -2430,10 +2491,75 @@ return [
             ['My host runs PHP. Why switch?', 'You do not have to. Switch when mail() messages go missing or land in spam, when you want old messages kept somewhere you can read them, or when the site moves to a static host.'],
             ['Does this work with JavaScript off?', 'Yes. It is a normal HTML form posting to an address, so the browser sends it without any script.'],
             ['Which hosts does this work on?', 'Any host that serves HTML: GitHub Pages, Netlify, Cloudflare Pages, a storage bucket or the shared hosting you have now.'],
-            ['Can my client get the messages instead of me?', 'Yes. Add up to '.\App\Models\FormRecipient::MAX_PER_FORM.' more addresses to the form. Each one confirms by a link first, and their copy carries no FormHaven branding. You can turn your own copy off.'],
+            ['Can my client get the messages instead of me?', 'Yes. Add up to '.FormRecipient::MAX_PER_FORM.' more addresses to the form. Each one confirms by a link first, and their copy carries no FormHaven branding. You can turn your own copy off.'],
             ['Where is the data stored?', 'On our servers in the EU, for 1 to 365 days as you choose per form, or not at all: then each message is emailed and its answers deleted. A data processing agreement covers every account.'],
         ],
         'related' => [['guides.show', 'html-form-to-email', 'HTML form to email', 'The full setup, with a fetch version']],
+    ],
+
+    'html-form-mailto' => [
+        'name' => 'HTML form mailto',
+        'title' => 'HTML form mailto: how it works and why a form endpoint is safer',
+        'description' => 'How HTML form action="mailto:" works, why a mailto contact form fails when visitors use webmail, and the one-line swap that sends the form straight to your email.',
+        'h1' => 'Why HTML form mailto breaks, and what to put in action instead',
+        'intro' => 'Putting mailto: in a form action does not send an email. It opens the visitor\'s mail app with a draft they still have to send, and for anyone reading Gmail or Outlook in a browser tab with no desktop mail app set up, pressing Submit does nothing. Swap that action for a form address and every message goes straight to your inbox.',
+        'card' => 'Why action="mailto:" fails on webmail visitors, and the one-line fix',
+        'steps_heading' => 'Swap action="mailto:" for a real form address',
+        'secondary' => ['guides.show', 'html-form-to-email', 'HTML form to email guide'],
+        'file' => 'contact.html',
+        'code' => [
+            '<!-- was: <form action="mailto:you@example.com" method="post" enctype="text/plain"> -->',
+            '<form action="{endpoint}" method="POST">',
+            '  <label>Your name <input type="text" name="name" required></label>',
+            '  <label>Your email <input type="email" name="email" required></label>',
+            '  <label>Message <textarea name="message" required></textarea></label>',
+            '  <input type="text" name="_gotcha" style="display:none" tabindex="-1" autocomplete="off">',
+            '  <button type="submit">Send message</button>',
+            '</form>',
+        ],
+        'steps' => [
+            ['Create a form in FormHaven', 'Sign up, press New form and copy its address. It looks like {endpoint}.'],
+            ['Replace mailto: in the action', 'Put your form address in action and keep method="POST". Remove enctype="text/plain": the browser now sends standard form data over HTTPS, and your email address is no longer exposed in the HTML.'],
+            ['Keep your field names', 'Every named input becomes a labelled line in the email you receive. Name the visitor\'s address field email and pressing Reply in your inbox answers them directly.'],
+            ['Test it in any browser', 'Fill in the form and press Send. The visitor lands on a thank-you page without a mail app popping up, and the message arrives in your inbox.'],
+        ],
+        'variants' => [
+            [
+                'heading' => 'What HTML form action="mailto:" actually does',
+                'file' => 'mailto-only.html',
+                'text' => 'If you need the mailto syntax for an internal page where every reader has a desktop mail client configured, this is the markup. enctype="text/plain" puts each field on its own line; leave it off and spaces arrive as plus signs with punctuation percent-encoded. Pressing Send only opens a draft in the visitor\'s mail program. On phones or browsers with no mail handler, a mailto contact form stops working and nothing opens.',
+                'code' => [
+                    '<form action="mailto:you@example.com" method="post" enctype="text/plain">',
+                    '  <label>Your name <input type="text" name="name"></label>',
+                    '  <label>Message <textarea name="message"></textarea></label>',
+                    '  <button type="submit">Open in mail app</button>',
+                    '</form>',
+                ],
+            ],
+            [
+                'heading' => 'Send visitors to your own thank-you page',
+                'file' => 'contact.html',
+                'text' => 'A mailto form never knows whether the visitor pressed Send inside their mail app, so it cannot show a confirmation page. With a form endpoint, add a hidden _next field to send the visitor to your own page once the message is stored, and _subject to set the email subject line.',
+                'code' => [
+                    '<input type="hidden" name="_subject" value="New message from the website">',
+                    '<input type="hidden" name="_next" value="/thanks.html">',
+                ],
+            ],
+            [
+                'heading' => 'Keep scrapers and bots out of your inbox',
+                'file' => 'contact.html',
+                'text' => 'Taking mailto: out of the HTML hides your email address from address harvesters, and the hidden _gotcha field catches bots that fill in every input. If spam still gets through, switch on the bot check in the form\'s settings and add this line once to the page. Visitors see nothing, and it sets no cookies.',
+                'code' => ['{botcheck}'],
+            ],
+        ],
+        'faq' => [
+            ['Why is my mailto contact form not working in Chrome?', 'Chrome only opens a mailto form when the operating system has a default mail program or the visitor set a webmail site as their protocol handler. Most visitors read Gmail or Outlook in a regular browser tab without configuring that handler, so pressing Submit does nothing.'],
+            ['Can plain HTML send an email without mailto?', 'HTML in the browser cannot connect to a mail server on its own. Something on a server has to receive the form POST and send the email, either your own backend script or a hosted form endpoint in the action attribute.'],
+            ['Why did my mailto form arrive as one garbled line?', 'Without enctype="text/plain" on the form tag, the browser encodes the fields like a URL query string with plus signs and percent escapes. Adding enctype="text/plain" makes it readable in desktop mail clients that honour it, though several mobile browsers drop a mailto POST body either way.'],
+            ['Can my client receive the messages without putting their email in the HTML?', 'Yes. Add up to '.FormRecipient::MAX_PER_FORM.' confirmed addresses per form in FormHaven. Their email addresses never appear in the page source, their copies carry no FormHaven branding, and you can turn your own copy off.'],
+            ['Where are the messages stored?', 'On our servers at Hetzner in Falkenstein, Germany, for 1 to 365 days as you choose per form, or not at all: then each message is emailed and its answers deleted. A data processing agreement covers every account.'],
+        ],
+        'related' => [['guides.show', 'html-form-to-email', 'HTML form to email', 'Send an HTML form straight to your inbox']],
     ],
 
 ];

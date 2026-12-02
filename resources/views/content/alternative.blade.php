@@ -29,7 +29,7 @@
 {{-- ":price:N" inside running text (see above). --}}
 @php($inline = fn (string $text) => preg_replace_callback('/:price:(\d+)/', fn ($m) => $bill::format($price((int) $m[1])).' a month', $text))
 <x-layouts.site :title="$page['title'].': FormHaven'" :description="$page['description']">
-    <nav aria-label="Breadcrumb" class="pt-8 text-sm text-zinc-600">Compare / {{ $page['name'] }}</nav>
+    <nav aria-label="Breadcrumb" class="-mx-6 border-b border-zinc-800/80 bg-zinc-950 px-6 py-3 font-mono text-xs text-zinc-400 sm:-mx-8 sm:px-8 xl:-mx-12 xl:px-12">Compare / <span class="text-zinc-200">{{ $page['name'] }}</span></nav>
 
     <x-site.hero
         :title="$page['h1']"

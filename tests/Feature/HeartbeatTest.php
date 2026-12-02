@@ -15,10 +15,14 @@ use App\Models\Form;
 use App\Models\FormRecipient;
 use App\Models\Submission;
 use App\Models\User;
+use App\Support\ApiIndex;
 use App\Support\DidMyFormSend;
 use App\Support\PrivacyText;
+use Illuminate\Contracts\Mail\Factory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Request;
+use Illuminate\JsonSchema\JsonSchemaTypeFactory;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Bus;
@@ -71,7 +75,7 @@ class HeartbeatTest extends TestCase
         $this->answer = fn () => Http::response(['ok' => true], $status);
     }
 
-    /** @return list<array{body: array, raw: string, request: \Illuminate\Http\Client\Request}> */
+    /** @return list<array{body: array, raw: string, request: Request}> */
     private function beats(): array
     {
         return collect(Http::recorded())
@@ -114,7 +118,7 @@ class HeartbeatTest extends TestCase
 
     private function sendNow(SubmissionReceived $mail): void
     {
-        $mail->send(app(\Illuminate\Contracts\Mail\Factory::class));
+        $mail->send(app(Factory::class));
     }
 
     private function submit(Form $form, array $fields = ['name' => 'Anna', 'message' => 'Hoi'])
@@ -563,7 +567,13 @@ class HeartbeatTest extends TestCase
             'en' => ['DidMyFormSend, a monitoring service also run by Example Forms B.V.,', 'Nothing you write in the form is sent to it.'],
             'nl' => ['DidMyFormSend, een monitoringdienst die ook door Example Forms B.V. wordt beheerd,', 'Niets wat je in het formulier schrijft wordt daarheen gestuurd.'],
             'de' => ['DidMyFormSend, einem ebenfalls von Example Forms B.V. betriebenen Überwachungsdienst,', 'Nichts, was Sie in das Formular schreiben, wird dorthin übermittelt.'],
+            'fr' => ['DidMyFormSend, un service de surveillance également exploité par Example Forms B.V.,', 'Rien de ce que vous écrivez dans le formulaire n\'y est envoyé.'],
+            'es' => ['DidMyFormSend, un servicio de supervisión también operado por Example Forms B.V.,', 'No se le envía nada de lo que escribe en el formulario.'],
+            'it' => ['DidMyFormSend, un servizio di monitoraggio anch\'esso gestito da Example Forms B.V.,', 'Nulla di ciò che scrivi nel modulo viene inviato a questo servizio.'],
+            'pt' => ['DidMyFormSend, um serviço de monitorização também operado por Example Forms B.V.,', 'Nada do que escreve no formulário é enviado para lá.'],
+            'pl' => ['DidMyFormSend, usługę monitorowania prowadzoną również przez Example Forms B.V.,', 'Nic z tego, co wpisujesz w formularzu, nie jest tam wysyłane.'],
         ];
+        $this->assertSame(PrivacyText::LANGUAGES, array_keys($expect));
         foreach ($expect as $lang => $phrases) {
             $text = PrivacyText::for($form->fresh(), $lang);
             foreach ($phrases as $phrase) {
@@ -581,10 +591,10 @@ class HeartbeatTest extends TestCase
             $this->assertStringContainsString($phrase, $llms);
         }
 
-        $this->assertStringContainsString('DidMyFormSend key', \App\Support\ApiIndex::ENDPOINTS['PATCH /api/v1/forms/{id}']);
+        $this->assertStringContainsString('DidMyFormSend key', ApiIndex::ENDPOINTS['PATCH /api/v1/forms/{id}']);
         $this->assertStringContainsString('DidMyFormSend key', FormHavenServer::tools()['update_form']);
         $this->assertStringContainsString('monitor_key', FormHavenServer::instructions());
-        $schema = (new UpdateFormTool)->schema(new \Illuminate\JsonSchema\JsonSchemaTypeFactory);
+        $schema = (new UpdateFormTool)->schema(new JsonSchemaTypeFactory);
         $this->assertArrayHasKey('monitor_key', $schema);
 
         foreach (['/legal/subprocessors', '/legal/privacy'] as $page) {

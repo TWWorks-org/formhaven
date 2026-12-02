@@ -20,12 +20,7 @@ class FormController extends Controller
 {
     public function index(Request $request)
     {
-        $forms = $request->user()->formsForKey()
-            ->with(['recipients', 'deliveryFailures'])
-            ->withCount(['submissions' => fn ($q) => $q->where('spam', false)])
-            ->latest()->get();
-
-        return response()->json(['data' => $forms->map->toApi()]);
+        return response()->json(['data' => Form::apiForUser($request->user())]);
     }
 
     public function store(Request $request, CreateForm $create)

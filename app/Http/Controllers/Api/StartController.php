@@ -7,7 +7,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Form;
 use App\Models\FormClaim;
 use App\Support\FormSnippets;
+use App\Support\Mode;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Laravel\Sanctum\PersonalAccessToken;
 
 /** POST /api/v1/start and GET /api/v1/start/{id}: the agent start flow, usable with no account. */
@@ -17,10 +19,10 @@ class StartController extends Controller
     {
         // A self-hosted install that takes no new accounts reserves forms only for an existing one:
         // a request carrying one of its API keys. Anyone else would get a link nobody can activate.
-        if (! \App\Support\Mode::registrationOpen() && ! $request->user('sanctum')) {
+        if (! Mode::registrationOpen() && ! $request->user('sanctum')) {
             return response()->json([
-                'message' => \App\Support\Mode::registrationClosedMessage().' To add a form for the existing account, send its API key as "Authorization: Bearer <key>" here, or POST '.url('/api/v1/forms').' with it.',
-                'code' => \App\Support\Mode::REGISTRATION_CLOSED,
+                'message' => Mode::registrationClosedMessage().' To add a form for the existing account, send its API key as "Authorization: Bearer <key>" here, or POST '.url('/api/v1/forms').' with it.',
+                'code' => Mode::REGISTRATION_CLOSED,
                 'docs' => url('/llms.txt'),
             ], 403);
         }
@@ -29,9 +31,9 @@ class StartController extends Controller
         $claim = $result['claim'];
         $endpoint = route('submit', $claim->public_id);
         $trial = config('billing.trial_days');
-        $owner = \App\Support\Mode::hosted()
+        $owner = Mode::hosted()
             ? 'they create a FormHaven account ('.$trial.'-day trial, no card) or log in, and press Activate. '
-            : (\App\Support\Mode::registrationOpen()
+            : (Mode::registrationOpen()
                 ? 'they create an account on this FormHaven install or log in, and press Activate. '
                 : 'they log in to their account on this FormHaven install and press Activate. ');
 
@@ -75,7 +77,7 @@ class StartController extends Controller
             'id' => $claim->public_id,
             'endpoint' => route('submit', $claim->public_id),
             'status' => $active ? 'active' : 'waiting_for_owner',
-            'setup_key_expires_at' => $expiresAt ? \Illuminate\Support\Carbon::parse($expiresAt)->toIso8601String() : null,
+            'setup_key_expires_at' => $expiresAt ? Carbon::parse($expiresAt)->toIso8601String() : null,
         ]]);
     }
 }

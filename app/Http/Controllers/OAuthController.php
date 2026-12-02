@@ -10,6 +10,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Laravel\Sanctum\PersonalAccessToken;
 
 /**
  * A small OAuth 2.1 authorization server for the MCP server, so Claude, ChatGPT and other MCP
@@ -259,13 +260,13 @@ class OAuthController extends Controller
         $tokens = OAuthRefreshToken::where('code_id', $code->id);
         $accessIds = (clone $tokens)->pluck('access_token_id')->push($code->access_token_id)->filter();
         $tokens->update(['revoked_at' => now()]);
-        \Laravel\Sanctum\PersonalAccessToken::whereIn('id', $accessIds)->delete();
+        PersonalAccessToken::whereIn('id', $accessIds)->delete();
     }
 
     private function revokeClientSession(string $clientId, int $userId): void
     {
         $tokens = OAuthRefreshToken::where('client_id', $clientId)->where('user_id', $userId);
-        \Laravel\Sanctum\PersonalAccessToken::whereIn('id', (clone $tokens)->pluck('access_token_id')->filter())->delete();
+        PersonalAccessToken::whereIn('id', (clone $tokens)->pluck('access_token_id')->filter())->delete();
         $tokens->whereNull('revoked_at')->update(['revoked_at' => now()]);
     }
 

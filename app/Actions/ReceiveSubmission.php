@@ -8,6 +8,7 @@ use App\Mail\SubmissionReceived;
 use App\Models\DeliveryFailure;
 use App\Models\Form;
 use App\Models\FormMonthlyCount;
+use App\Models\MonthlyUsage;
 use App\Models\Submission;
 use App\Support\BotCheck;
 use App\Support\MailBudget;
@@ -228,7 +229,7 @@ class ReceiveSubmission
             // A test from the dashboard proves the path, not that visitors write in, so it is neither counted nor billed.
             if (! ($meta['dashboard_test'] ?? false)) {
                 // With the form units now, so the month's pool keeps the most forms it had.
-                \App\Models\MonthlyUsage::add($owner->id, $submission->created_at, 1, $owner->billedUnits());
+                MonthlyUsage::add($owner->id, $submission->created_at, 1, $owner->billedUnits());
                 $form->noteMessage($submission->created_at);
             }
 

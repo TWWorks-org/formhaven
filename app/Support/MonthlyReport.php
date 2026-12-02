@@ -6,6 +6,9 @@ use App\Models\DeliveryFailure;
 use App\Models\Form;
 use App\Models\FormMonthlyCount;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * One form's month in numbers and in a line an agency can paste into its client's monthly report.
@@ -30,6 +33,73 @@ class MonthlyReport
     }
 
     /**
+     * Batch-loads recent() for a collection of forms in at most 3 queries instead of up to 6 per form.
+     *
+     * @param  Collection<int, Form>  $forms
+     * @return array<int, array{last_month: ?array, this_month: ?array}>
+     */
+    public static function recentForForms(Collection $forms): array
+    {
+        if ($forms->isEmpty()) {
+            return [];
+        }
+
+        $now = now()->utc();
+        $lastStart = $now->copy()->startOfMonth()->subMonthNoOverflow();
+        $thisStart = $now->copy()->startOfMonth();
+        $lastEnd = $lastStart->copy()->endOfMonth();
+        $thisEnd = $thisStart->copy()->endOfMonth();
+
+        $formIds = $forms->pluck('id')->all();
+        $sinces = FormMonthlyCount::whereIn('form_id', $formIds)
+            ->selectRaw('form_id, min(created_at) as since')
+            ->groupBy('form_id')
+            ->pluck('since', 'form_id')
+            ->map(fn ($at) => Carbon::parse($at)->utc());
+
+        $activeIds = $sinces->filter(fn (CarbonInterface $since) => $since->lte($thisEnd))->keys()->all();
+
+        $rows = $activeIds === [] ? collect() : FormMonthlyCount::whereIn('form_id', $activeIds)
+            ->whereIn('month', [FormMonthlyCount::monthOf($lastStart), FormMonthlyCount::monthOf($thisStart)])
+            ->get()
+            ->keyBy(fn (FormMonthlyCount $row) => $row->form_id.':'.$row->month);
+
+        // Fetch open submission failures across the 2-month window in one query, then count per form/month in PHP.
+        $failures = $activeIds === [] ? collect() : DeliveryFailure::whereIn('form_id', $activeIds)
+            ->whereNotNull('submission_id')
+            ->whereRaw('coalesce(first_failed_at, created_at) between ? and ?', [$lastStart->toDateTimeString(), $thisEnd->toDateTimeString()])
+            ->whereHas('submission', fn ($query) => $query->where('data', '!=', '[]'))
+            ->get(['form_id', DB::raw('coalesce(first_failed_at, created_at) as failed_at')])
+            ->groupBy('form_id');
+
+        $countWaiting = function (int $formId, CarbonInterface $start, CarbonInterface $end, ?CarbonInterface $since) use ($now, $failures): int {
+            if ($start->gt($now) || $since === null || $since->gt($end)) {
+                return 0;
+            }
+            $fromStr = ($since->gt($start) ? $since : $start)->toDateTimeString();
+            $endStr = $end->toDateTimeString();
+
+            return ($failures->get($formId) ?? collect())
+                ->filter(fn ($row) => $row->failed_at >= $fromStr && $row->failed_at <= $endStr)
+                ->count();
+        };
+
+        $lastKey = FormMonthlyCount::monthOf($lastStart);
+        $thisKey = FormMonthlyCount::monthOf($thisStart);
+        $reports = [];
+
+        foreach ($forms as $form) {
+            $since = $sinces->get($form->id);
+            $reports[$form->id] = [
+                'last_month' => self::buildMonth($form, $lastStart, $now, $since, $rows->get($form->id.':'.$lastKey), $countWaiting($form->id, $lastStart, $lastEnd, $since)),
+                'this_month' => self::buildMonth($form, $thisStart, $now, $since, $rows->get($form->id.':'.$thisKey), $countWaiting($form->id, $thisStart, $thisEnd, $since)),
+            ];
+        }
+
+        return $reports;
+    }
+
+    /**
      * @return ?array{month: string, period: string, from: string, to: string, complete: bool, counts: array<string, int>, line: string}
      */
     public static function for(Form $form, CarbonInterface $month): ?array
@@ -44,11 +114,7 @@ class MonthlyReport
         }
 
         $from = $since->gt($start) ? $since : $start;
-        $to = $end->gt($now) ? $now : $end;
-        $complete = $end->lte($now);
-
         $row = FormMonthlyCount::where('form_id', $form->id)->where('month', FormMonthlyCount::monthOf($start))->first();
-        $count = fn (string $counter) => (int) ($row?->{$counter} ?? 0);
 
         // Emails that first failed or were held in this period and are still not sent: the failure row
         // is deleted by Send again (a new one keeps first_failed_at when it fails again) and goes with
@@ -57,6 +123,25 @@ class MonthlyReport
             ->whereRaw('coalesce(first_failed_at, created_at) between ? and ?', [$from->toDateTimeString(), $end->toDateTimeString()])
             ->whereHas('submission', fn ($query) => $query->where('data', '!=', '[]'))
             ->count();
+
+        return self::buildMonth($form, $start, $now, $since, $row, $waiting);
+    }
+
+    /**
+     * @return ?array{month: string, period: string, from: string, to: string, complete: bool, counts: array<string, int>, line: string}
+     */
+    private static function buildMonth(Form $form, CarbonInterface $start, CarbonInterface $now, ?CarbonInterface $since, ?FormMonthlyCount $row, int $waiting): ?array
+    {
+        $end = $start->copy()->endOfMonth();
+
+        if ($start->gt($now) || $since === null || $since->gt($end)) {
+            return null;
+        }
+
+        $from = $since->gt($start) ? $since : $start;
+        $to = $end->gt($now) ? $now : $end;
+        $complete = $end->lte($now);
+        $count = fn (string $counter) => (int) ($row?->{$counter} ?? 0);
 
         $counts = [
             'received' => $count('received'),

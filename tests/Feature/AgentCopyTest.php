@@ -2,9 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\Api\FormController;
 use App\Mcp\Servers\FormHavenServer;
+use App\Models\Form;
 use App\Support\ApiIndex;
+use App\Support\PrivacyText;
 use Illuminate\Support\Facades\Route;
+use Laravel\Mcp\Server\Attributes\Title;
+use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
+use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 use Tests\TestCase;
 
 /**
@@ -51,7 +57,7 @@ class AgentCopyTest extends TestCase
     {
         $llms = $this->get('/llms.txt')->assertOk()->getContent();
 
-        foreach (\App\Http\Controllers\Api\FormController::patchable() as $field) {
+        foreach (FormController::patchable() as $field) {
             $this->assertStringContainsString('"'.$field.'"', $llms, "llms.txt does not document the PATCH field {$field}");
         }
     }
@@ -61,15 +67,15 @@ class AgentCopyTest extends TestCase
         $tools = (new \ReflectionClass(FormHavenServer::class))->getDefaultProperties()['tools'];
 
         foreach ($tools as $tool) {
-            $title = (new \ReflectionClass($tool))->getAttributes(\Laravel\Mcp\Server\Attributes\Title::class);
+            $title = (new \ReflectionClass($tool))->getAttributes(Title::class);
             $this->assertNotEmpty($title, "{$tool} has no #[Title]: Claude would show its class name");
             $this->assertStringNotContainsString('Tool', $title[0]->getArguments()[0]);
 
             // Claude's directory requires every tool to declare readOnlyHint or destructiveHint.
             $class = new \ReflectionClass($tool);
             $this->assertTrue(
-                $class->getAttributes(\Laravel\Mcp\Server\Tools\Annotations\IsReadOnly::class) !== []
-                || $class->getAttributes(\Laravel\Mcp\Server\Tools\Annotations\IsDestructive::class) !== [],
+                $class->getAttributes(IsReadOnly::class) !== []
+                || $class->getAttributes(IsDestructive::class) !== [],
                 "{$tool} declares neither IsReadOnly nor IsDestructive"
             );
         }
@@ -125,8 +131,8 @@ class AgentCopyTest extends TestCase
 
         $home = $this->get('/')->assertOk()->getContent();
         $main = $this->mainOf($home);
-        foreach (\App\Support\PrivacyText::LANGUAGES as $lang) {
-            $example = \App\Support\PrivacyText::for(new \App\Models\Form(['retention_days' => \App\Models\Form::DEFAULT_RETENTION_DAYS]), $lang)['paragraph'];
+        foreach (PrivacyText::LANGUAGES as $lang) {
+            $example = PrivacyText::for(new Form(['retention_days' => Form::DEFAULT_RETENTION_DAYS]), $lang)['paragraph'];
             $this->assertStringContainsString($example, $main, "The home page no longer shows the {$lang} privacy text example");
             $main = str_replace($example, '', $main);
         }
@@ -142,7 +148,7 @@ class AgentCopyTest extends TestCase
         $this->assertStringNotContainsStringIgnoringCase($mailer, $guide, 'The GDPR guide names who sends the emails');
         // The German page shows the generated German privacy paragraph, wrapped at 72 columns as on the page.
         $german = $this->mainOf($this->get('/guides/kontaktformular-dsgvo')->assertOk()->getContent());
-        $example = \App\Support\PrivacyText::for(new \App\Models\Form(['retention_days' => \App\Models\Form::DEFAULT_RETENTION_DAYS]), 'de')['paragraph'];
+        $example = PrivacyText::for(new Form(['retention_days' => Form::DEFAULT_RETENTION_DAYS]), 'de')['paragraph'];
         $this->assertStringContainsString(wordwrap($example, 72), $german, 'The German page no longer shows the privacy text example');
         $german = str_replace([wordwrap($example, 72), 'Cloudflare Pages'], '', $german);
         $this->assertStringNotContainsStringIgnoringCase($mailer, $german, 'The German page names who sends the emails outside the privacy text example');

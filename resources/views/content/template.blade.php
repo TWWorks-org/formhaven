@@ -20,7 +20,7 @@
         @include('partials.schema-breadcrumbs', ['items' => [['Home', route('home')], ['Form templates', route('templates.index')], [$page['name'], route('templates.show', $slug)]]])
         @include('partials.schema-faq', ['questions' => $page['faq']])
     </x-slot:jsonLd>
-    <nav aria-label="Breadcrumb" class="pt-8 text-sm text-zinc-600"><a href="{{ route('templates.index') }}" class="underline">Form templates</a> / {{ $page['name'] }}</nav>
+    <nav aria-label="Breadcrumb" class="-mx-6 border-b border-zinc-800/80 bg-zinc-950 px-6 py-3 font-mono text-xs text-zinc-400 sm:-mx-8 sm:px-8 xl:-mx-12 xl:px-12"><a href="{{ route('templates.index') }}" class="text-zinc-300 hover:text-white hover:underline">Form templates</a> / <span class="text-zinc-200">{{ $page['name'] }}</span></nav>
 
     <x-site.hero
         :title="$page['h1']"

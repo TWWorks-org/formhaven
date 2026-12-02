@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use Illuminate\Http\JsonResponse;
+
 /**
  * Every REST route an agent can call, as the API index, the reference guide and llms.txt list it.
  * A test compares this with the router, so a new route cannot ship undocumented.
@@ -17,7 +19,7 @@ class ApiIndex
         'PATCH /api/v1/forms/{id}' => 'Change any setting: name, website, thank-you page, retention, store none, webhook, allowed sites, DidMyFormSend key, emails, spam.',
         'DELETE /api/v1/forms/{id}' => 'Delete a form and its submissions. Send {"confirm": "<the form\'s name>"}. Full API keys only. The bill counts one form fewer from that day.',
         'GET /api/v1/forms/{id}/submissions' => 'Submissions, newest first; ?spam=1 for the spam list.',
-        'GET /api/v1/forms/{id}/privacy-text' => 'The privacy-policy paragraph for the site; ?lang=en, nl or de.',
+        'GET /api/v1/forms/{id}/privacy-text' => 'The privacy-policy paragraph for the site; ?lang=en, nl, de, fr, es, it, pt or pl.',
         'POST /api/v1/forms/{id}/recipients' => 'Email a form\'s submissions to another address, after it confirms.',
         'POST /api/v1/forms/{id}/recipients/{email}/resend' => 'Send the confirmation link again.',
         'DELETE /api/v1/forms/{id}/recipients/{email}' => 'Stop emailing that address.',
@@ -26,7 +28,7 @@ class ApiIndex
     ];
 
     /** The answer for an /api path that does not exist. A route that must not announce itself answers the same. */
-    public static function notFound(): \Illuminate\Http\JsonResponse
+    public static function notFound(): JsonResponse
     {
         return response()->json([
             'message' => 'No API endpoint at this path.',

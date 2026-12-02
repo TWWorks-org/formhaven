@@ -1,5 +1,5 @@
 @php($trial = config('billing.trial_days'))
-<x-layouts.site title="HTML form templates: FormHaven" description="Copy-paste HTML form templates that work without a server: contact and quote request forms, and EU-law forms such as the withdrawal form. Submissions stored in the EU.">
+<x-layouts.site title="HTML form templates: FormHaven" description="Copy-paste HTML form templates that work without a server: contact, quote request and feedback forms, and EU-law forms such as the withdrawal form. Submissions stored in the EU.">
     <x-site.hero
         title="HTML form templates that work without a server"
         subtitle="Copy one, put your FormHaven address in the action, and every submission is stored in the EU and emailed to you. Each template is plain HTML that takes your site's own styling."

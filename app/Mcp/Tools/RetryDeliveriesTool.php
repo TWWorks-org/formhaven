@@ -9,10 +9,12 @@ use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
+use Laravel\Mcp\Server\Attributes\Title;
 use Laravel\Mcp\Server\Tool;
+use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 
-#[\Laravel\Mcp\Server\Attributes\Title('Send undelivered messages again')]
-#[\Laravel\Mcp\Server\Tools\Annotations\IsDestructive(false)]
+#[Title('Send undelivered messages again')]
+#[IsDestructive(false)]
 #[Name('retry_deliveries')]
 #[Description('Email a form\'s messages that did not arrive once more, after the site owner fixed the address. list_forms shows them under health as UNDELIVERED. Up to 50 per call and 3 calls an hour per form.')]
 class RetryDeliveriesTool extends Tool

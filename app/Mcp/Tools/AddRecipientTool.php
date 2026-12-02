@@ -9,10 +9,12 @@ use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
+use Laravel\Mcp\Server\Attributes\Title;
 use Laravel\Mcp\Server\Tool;
+use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 
-#[\Laravel\Mcp\Server\Attributes\Title('Add an email recipient')]
-#[\Laravel\Mcp\Server\Tools\Annotations\IsDestructive(false)]
+#[Title('Add an email recipient')]
+#[IsDestructive(false)]
 #[Name('add_recipient')]
 #[Description('Email a form\'s submissions to one more address, usually the site owner\'s client. We email the address a confirmation link, and it gets nothing until that is pressed. Calling it again for an address that has not confirmed sends the link again. Up to 5 addresses per form.')]
 class AddRecipientTool extends Tool

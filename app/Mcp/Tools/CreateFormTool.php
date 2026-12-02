@@ -12,10 +12,12 @@ use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
+use Laravel\Mcp\Server\Attributes\Title;
 use Laravel\Mcp\Server\Tool;
+use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 
-#[\Laravel\Mcp\Server\Attributes\Title('Create a form')]
-#[\Laravel\Mcp\Server\Tools\Annotations\IsDestructive(false)]
+#[Title('Create a form')]
+#[IsDestructive(false)]
 #[Name('create_form')]
 #[Description('Create a form and get the endpoint URL to put in the HTML form\'s action attribute. Counts toward the account\'s plan limit on forms.')]
 class CreateFormTool extends Tool

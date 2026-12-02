@@ -8,6 +8,7 @@ use App\Models\Form;
 use App\Models\FormRecipient;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Mail;
 use Livewire\Volt\Volt;
 use Tests\TestCase;
@@ -28,7 +29,7 @@ class RecipientsTest extends TestCase
     }
 
     /** What actually left the (array) mailer: [to, from name, html]. */
-    private function sent(): \Illuminate\Support\Collection
+    private function sent(): Collection
     {
         return collect(app('mailer')->getSymfonyTransport()->messages())->map(fn ($m) => [
             'to' => $m->getOriginalMessage()->getTo()[0]->getAddress(),
@@ -301,7 +302,7 @@ class RecipientsTest extends TestCase
         $pending = $form->recipients()->create(['email' => 'new@bakery.example']);
 
         $this->post("/f/{$form->public_id}", ['message' => 'Fish & chips <for 2>'])->assertRedirect();
-        (new \App\Mail\RecipientConfirmation($pending))->to($pending->email)->send(app('mailer'));
+        (new RecipientConfirmation($pending))->to($pending->email)->send(app('mailer'));
 
         $client = $this->sent()->firstWhere('to', 'client@bakery.example')['text'];
         $this->assertStringContainsString('Message: Fish & chips <for 2>', $client);
@@ -322,7 +323,7 @@ class RecipientsTest extends TestCase
         // Visitor answers and the form name, in the owner's copy and the client's copy.
         $this->post("/f/{$form->public_id}", ['message' => $bait, $bait => 'field name too'])->assertRedirect();
         // Form and sender name, in a confirmation to an address that never agreed to anything.
-        (new \App\Mail\RecipientConfirmation($form->recipients()->where('email', 'new@bakery.example')->sole()))->to('new@bakery.example')->send(app('mailer'));
+        (new RecipientConfirmation($form->recipients()->where('email', 'new@bakery.example')->sole()))->to('new@bakery.example')->send(app('mailer'));
 
         $this->assertCount(3, $this->sent());
 
@@ -334,7 +335,7 @@ class RecipientsTest extends TestCase
         $this->assertStringContainsString('Fish & chips <for 2>, anna@example.org: 100% sure', html_entity_decode($owner['text']));
         app('mailer')->getSymfonyTransport()->flush();
         $this->post("/f/{$form->public_id}", ['message' => $bait, $bait => 'field name too'])->assertRedirect();
-        (new \App\Mail\RecipientConfirmation($form->recipients()->where('email', 'new@bakery.example')->sole()))->to('new@bakery.example')->send(app('mailer'));
+        (new RecipientConfirmation($form->recipients()->where('email', 'new@bakery.example')->sole()))->to('new@bakery.example')->send(app('mailer'));
 
         foreach ($this->sent() as $mail) {
             $this->assertStringNotContainsString('href="https://evil.example', $mail['html'], "link injected into the mail to {$mail['to']}");

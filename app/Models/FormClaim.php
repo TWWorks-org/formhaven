@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /** A form address an agent reserved through POST /api/v1/start, waiting for the site owner to activate it. */
 class FormClaim extends Model
@@ -37,7 +38,7 @@ class FormClaim extends Model
         return ! $this->isClaimed() && $this->created_at->lt(now()->subDays(self::DAYS));
     }
 
-    public function expiresAt(): \Illuminate\Support\Carbon
+    public function expiresAt(): Carbon
     {
         return $this->created_at->copy()->addDays(self::DAYS);
     }

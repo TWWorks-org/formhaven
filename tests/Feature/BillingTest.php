@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Actions\BlockSender;
 use App\Jobs\SyncFormQuantity;
 use App\Mail\SubmissionReceived;
 use App\Mail\UsageNotice;
@@ -10,9 +11,11 @@ use App\Models\MonthlyUsage;
 use App\Models\User;
 use App\Support\Bill;
 use App\Support\ExtraUsageBiller;
+use Illuminate\Bus\UniqueLock;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
 use Livewire\Volt\Volt;
 use Tests\TestCase;
@@ -199,7 +202,7 @@ class BillingTest extends TestCase
         Bus::assertDispatched(SyncFormQuantity::class, fn ($job) => $job->userId === $user->id);
 
         // Once that sync has run (its lock released), a delete queues the next one.
-        \Illuminate\Support\Facades\Cache::lock(\Illuminate\Bus\UniqueLock::getKey(new SyncFormQuantity($user->id)))->forceRelease();
+        Cache::lock(UniqueLock::getKey(new SyncFormQuantity($user->id)))->forceRelease();
         $user->forms()->first()->delete();
         Bus::assertDispatchedTimes(SyncFormQuantity::class, 2);
     }
@@ -366,10 +369,10 @@ class BillingTest extends TestCase
         $this->postJson("/f/{$form->public_id}", ['message' => 'Buy our SEO', 'email' => 'pitch@seo.test'])->assertOk();
         $submission = $form->submissions()->first();
 
-        app(\App\Actions\BlockSender::class)->block($submission, '@seo.test');
+        app(BlockSender::class)->block($submission, '@seo.test');
         $this->assertSame(0, $user->submissionsThisMonth());
 
-        app(\App\Actions\BlockSender::class)->unblock($submission->fresh());
+        app(BlockSender::class)->unblock($submission->fresh());
         $this->assertSame(1, $user->submissionsThisMonth());
     }
 

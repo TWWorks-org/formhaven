@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Log;
  *
  * Account holders only: never a password, a token or a key, and never anything about the visitors
  * of a customer's form (the DPA promises their IP is kept only as a keyed hash). The IP is the
- * account holder's own (App\Http\Middleware\TrustProxies), which the privacy policy lists under
+ * account holder's own (App\Http\Middleware\TrustCloudflare), which the privacy policy lists under
  * server logs for security. Writing never stops the request it describes.
  */
 class SecurityLog

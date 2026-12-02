@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Middleware\TrustCloudflare;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -9,10 +10,8 @@ use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 /**
- * Behind Cloudflare and Caddy the app must see the visitor's IP, never one the visitor wrote in a
- * header. What arrives at PHP: REMOTE_ADDR is the Cloudflare address Caddy got the request from,
- * and X-Forwarded-For is whatever the visitor sent, then the address Cloudflare saw, then that
- * Cloudflare address (Caddy appends it, and keeps the header only from Cloudflare's ranges).
+ * Behind Cloudflare the app must read the visitor's real address from
+ * CF-Connecting-IP and ignore client-supplied X-Forwarded-For chains.
  */
 class ClientIpTest extends TestCase
 {
@@ -23,19 +22,24 @@ class ClientIpTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['app.trusted_proxies' => '*']);
 
-        Route::get('/_test/ip', fn (Request $request) => response($request->ip().'|'.$request->getHost()))->middleware('throttle:2,1');
+        Route::middleware('web')->get('/_test/ip', fn (Request $request) => response($request->ip().'|'.$request->getHost()))->middleware('throttle:2,1');
     }
 
-    /** A request as Caddy hands it to PHP: the visitor's own header first, then Cloudflare's entries. */
-    private function viaCloudflare(string $visitor, ?string $forged = null, array $headers = [])
+    private function viaCloudflare(?string $visitor, ?string $forged = null, array $headers = [])
     {
-        $chain = implode(', ', array_filter([$forged, $visitor, self::CLOUDFLARE]));
+        $server = ['REMOTE_ADDR' => self::CLOUDFLARE];
+        if ($visitor !== null) {
+            $server['HTTP_'.str_replace('-', '_', mb_strtoupper(TrustCloudflare::HEADER))] = $visitor;
+        }
+        if ($forged !== null) {
+            $server['HTTP_X_FORWARDED_FOR'] = $forged;
+        }
+        foreach ($headers as $name => $value) {
+            $server['HTTP_'.str_replace('-', '_', mb_strtoupper($name))] = $value;
+        }
 
-        return $this->withServerVariables(['REMOTE_ADDR' => self::CLOUDFLARE])
-            ->withHeaders(['X-Forwarded-For' => $chain] + $headers)
-            ->get('/_test/ip');
+        return $this->get('/_test/ip', $server);
     }
 
     private function host(): string
@@ -51,15 +55,27 @@ class ClientIpTest extends TestCase
 
     public function test_a_forged_forwarded_for_header_is_ignored(): void
     {
-        $this->viaCloudflare('203.0.113.8', forged: '6.6.6.6')->assertSeeText('203.0.113.8|');
-        // A made-up Cloudflare-looking address, or several, change nothing either.
-        $this->viaCloudflare('203.0.113.9', forged: '162.158.9.9, 10.0.0.1')->assertSeeText('203.0.113.9|');
+        $this->viaCloudflare('203.0.113.8', forged: '6.6.6.6')
+            ->assertSeeText('203.0.113.8|')
+            ->assertDontSeeText('6.6.6.6');
+
+        // Even without CF-Connecting-IP, a spoofed X-Forwarded-For is never trusted.
+        $this->viaCloudflare(null, forged: '162.158.9.9, 10.0.0.1')
+            ->assertSeeText(self::CLOUDFLARE.'|')
+            ->assertDontSeeText('162.158.9.9')
+            ->assertDontSeeText('10.0.0.1');
     }
 
-    public function test_only_the_forwarded_for_header_is_trusted(): void
+    public function test_a_malformed_header_leaves_remote_addr_unchanged(): void
+    {
+        $this->viaCloudflare('not-an-address')->assertOk()->assertSeeText(self::CLOUDFLARE.'|');
+    }
+
+    public function test_forwarded_host_and_proto_headers_are_ignored(): void
     {
         $this->viaCloudflare('203.0.113.10', headers: ['X-Forwarded-Host' => 'evil.example', 'X-Forwarded-Proto' => 'http'])
-            ->assertSeeText('203.0.113.10|'.$this->host());
+            ->assertSeeText('203.0.113.10|'.$this->host())
+            ->assertDontSeeText('evil.example');
     }
 
     public function test_rate_limits_count_each_visitor_on_its_own(): void
@@ -67,7 +83,7 @@ class ClientIpTest extends TestCase
         $this->viaCloudflare('203.0.113.20')->assertOk();
         $this->viaCloudflare('203.0.113.20')->assertOk();
         $this->viaCloudflare('203.0.113.20')->assertStatus(429);
-        // A forged header does not buy a fresh count.
+        // A forged X-Forwarded-For header does not buy a fresh count.
         $this->viaCloudflare('203.0.113.20', forged: '6.6.6.'.random_int(1, 254))->assertStatus(429);
 
         // Other visitors behind the same Cloudflare address are not held by the first one.
@@ -75,27 +91,27 @@ class ClientIpTest extends TestCase
         $this->viaCloudflare('198.51.100.5')->assertOk();
     }
 
-    public function test_without_trusted_proxies_the_header_is_ignored(): void
-    {
-        config(['app.trusted_proxies' => null]);
-
-        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.77'])
-            ->withHeaders(['X-Forwarded-For' => '6.6.6.6'])
-            ->get('/_test/ip')
-            ->assertSeeText('198.51.100.77|');
-    }
-
     public function test_session_rows_hold_no_ip_address(): void
     {
         config(['session.driver' => 'database']);
 
-        $this->withServerVariables(['REMOTE_ADDR' => self::CLOUDFLARE])
-            ->withHeaders(['X-Forwarded-For' => '203.0.113.30, '.self::CLOUDFLARE, 'User-Agent' => 'TestBrowser/1.0'])
+        $this->withServerVariables([
+            'REMOTE_ADDR' => self::CLOUDFLARE,
+            'HTTP_CF_CONNECTING_IP' => '203.0.113.30',
+            'HTTP_USER_AGENT' => 'TestBrowser/1.0',
+        ])
             ->get('/login')
             ->assertOk();
 
         $row = DB::table('sessions')->sole();
         $this->assertNull($row->ip_address);
         $this->assertSame('TestBrowser/1.0', $row->user_agent);
+    }
+
+    public function test_api_routes_do_not_send_wildcard_cors_headers(): void
+    {
+        $this->getJson('/api', ['Origin' => 'https://evil.example'])
+            ->assertOk()
+            ->assertHeaderMissing('Access-Control-Allow-Origin');
     }
 }

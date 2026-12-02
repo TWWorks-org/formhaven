@@ -8,6 +8,7 @@ use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Str;
 
 /**
  * Tells the owner a form has had no real message for longer than usual, once per quiet spell
@@ -39,6 +40,6 @@ class FormQuiet extends Mailable implements ShouldQueue
     /** The form name is typed by a person and goes into a header. */
     private function clean(string $text): string
     {
-        return \Illuminate\Support\Str::limit(trim(preg_replace('/[\x00-\x1f\x7f]+/', ' ', $text)), 80);
+        return Str::limit(trim(preg_replace('/[\x00-\x1f\x7f]+/', ' ', $text)), 80);
     }
 }

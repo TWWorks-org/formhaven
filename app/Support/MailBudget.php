@@ -6,6 +6,7 @@ use App\Mail\MailBudgetSpent;
 use App\Mail\MailLimitReached;
 use App\Models\DeliveryFailure;
 use App\Models\Form;
+use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -159,7 +160,7 @@ class MailBudget
         // A self-hosted install without OWNER_EMAILS tells its first verified account: on such an
         // install that is whoever set it up. The hosted service always lists its operator.
         if ($to === [] && Mode::selfHosted()) {
-            $to = array_filter([\App\Models\User::whereNotNull('email_verified_at')->orderBy('id')->value('email')]);
+            $to = array_filter([User::whereNotNull('email_verified_at')->orderBy('id')->value('email')]);
         }
 
         if ($to === [] || ! self::tryTake(self::NOTICES, count($to))) {

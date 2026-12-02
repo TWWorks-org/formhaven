@@ -6,9 +6,9 @@ use App\Mcp\Servers\FormHavenServer;
 use App\Mcp\Tools\ListFormsTool;
 use App\Mcp\Tools\UpdateFormEmailsTool;
 use App\Models\Form;
-use App\Models\FormRecipient;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Livewire\Volt\Volt;
 use Tests\TestCase;
 
@@ -254,6 +254,6 @@ class RecipientMessagesTest extends TestCase
             ->set('recipients_can_view', true)->call('saveEmails')->assertHasNoErrors();
         $this->assertTrue($form->fresh()->recipients_can_view);
 
-        Volt::test('forms.show', ['form' => $form->fresh()])->assertSee('Copy page link')->assertSee(\Illuminate\Support\Str::after($recipient->messagesUrl(), "signature="), false);
+        Volt::test('forms.show', ['form' => $form->fresh()])->assertSee('Copy page link')->assertSee(Str::after($recipient->messagesUrl(), 'signature='), false);
     }
 }

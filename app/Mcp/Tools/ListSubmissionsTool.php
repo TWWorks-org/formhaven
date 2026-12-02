@@ -7,10 +7,12 @@ use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
+use Laravel\Mcp\Server\Attributes\Title;
 use Laravel\Mcp\Server\Tool;
+use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
-#[\Laravel\Mcp\Server\Tools\Annotations\IsReadOnly]
-#[\Laravel\Mcp\Server\Attributes\Title('Read submissions')]
+#[IsReadOnly]
+#[Title('Read submissions')]
 #[Name('list_submissions')]
 #[Description('Read the newest submissions of one form, newest first. Set spam to true to read what the spam filter caught instead.')]
 class ListSubmissionsTool extends Tool

@@ -14,8 +14,10 @@ use App\Models\DeliveryFailure;
 use App\Models\Form;
 use App\Models\FormRecipient;
 use App\Models\User;
+use App\Support\PrivacyText;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 use Livewire\Volt\Volt;
@@ -164,13 +166,13 @@ class DeliveryFailureTest extends TestCase
     public function test_the_log_line_keeps_the_reason_and_drops_the_address(): void
     {
         Mail::fake();
-        \Illuminate\Support\Facades\Log::spy();
+        Log::spy();
         $form = Form::factory()->create();
 
         (new SubmissionReceived($this->submission($form), $this->recipient($form)))
             ->failed(new DeliveryRefused('Cloudflare Email Service permanently bounced: client@example.net', DeliveryRefused::BOUNCED));
 
-        \Illuminate\Support\Facades\Log::shouldHaveReceived('warning')->withArgs(fn ($message, $context) => $context['error'] === 'Cloudflare Email Service permanently bounced: [address]'
+        Log::shouldHaveReceived('warning')->withArgs(fn ($message, $context) => $context['error'] === 'Cloudflare Email Service permanently bounced: [address]'
             && ! str_contains(json_encode($context), 'example.nl'));
     }
 
@@ -344,9 +346,15 @@ class DeliveryFailureTest extends TestCase
     {
         $form = Form::factory()->create(['store_submissions' => false, 'retention_days' => 14]);
 
-        $en = \App\Support\PrivacyText::for($form, 'en');
+        $en = PrivacyText::for($form, 'en');
 
         $this->assertStringContainsString('If that email cannot be delivered, it keeps them for at most 14 days', $en['paragraph']);
         $this->assertSame(14, $en['facts']['kept_if_undelivered_days']);
+
+        foreach (PrivacyText::LANGUAGES as $lang) {
+            $text = PrivacyText::for($form, $lang);
+            $this->assertStringContainsString('14', $text['paragraph'], $lang);
+            $this->assertSame(14, $text['facts']['kept_if_undelivered_days'], $lang);
+        }
     }
 }

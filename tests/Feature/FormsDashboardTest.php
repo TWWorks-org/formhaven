@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Form;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Exceptions\MethodNotFoundException;
 use Livewire\Volt\Volt;
 use Tests\TestCase;
 
@@ -167,7 +168,7 @@ class FormsDashboardTest extends TestCase
         try {
             $page->call('summary', $theirs->id);
             $this->fail('summary() must not be callable from the browser');
-        } catch (\Livewire\Exceptions\MethodNotFoundException) {
+        } catch (MethodNotFoundException) {
         }
 
         $page->call('selectSubmission', $theirs->id)->assertDontSee('Other customer');

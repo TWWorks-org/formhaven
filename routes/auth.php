@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Auth\VerifyEmailController;
 use App\Http\Controllers\GoogleLoginController;
+use App\Http\Middleware\EnsureRegistrationOpen;
+use App\Livewire\Actions\Logout;
 use Illuminate\Support\Facades\Route;
 use Livewire\Volt\Volt;
 
@@ -11,7 +13,7 @@ Route::middleware('guest')->group(function () {
 
     // Always open on the hosted service; on a self-hosted install only for its first account (App\Support\Mode).
     Volt::route('register', 'auth.register')
-        ->middleware(\App\Http\Middleware\EnsureRegistrationOpen::class)
+        ->middleware(EnsureRegistrationOpen::class)
         ->name('register');
 
     Volt::route('forgot-password', 'auth.forgot-password')
@@ -37,5 +39,5 @@ Route::middleware('auth')->group(function () {
         ->name('password.confirm');
 });
 
-Route::post('logout', App\Livewire\Actions\Logout::class)
+Route::post('logout', Logout::class)
     ->name('logout');

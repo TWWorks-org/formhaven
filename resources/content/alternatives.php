@@ -350,4 +350,58 @@ return [
         ],
     ],
 
+    'netlify-forms' => [
+        'name' => 'Netlify Forms',
+        'title' => 'Netlify Forms alternative that works on any host, stored in the EU',
+        'description' => 'Moving off Netlify, or need EU storage for client forms? FormHaven stores submissions in Germany, works on any host and needs no hidden HTML copy for React or Vue.',
+        'h1' => 'Netlify Forms alternative that works on any host',
+        'intro' => 'Netlify Forms only runs on sites deployed to Netlify and stores submissions in the United States. FormHaven works on any host, stores every submission in Germany for the days you set per form, and needs no hidden HTML duplicate when JavaScript renders the form.',
+        'checked' => '2 December 2026',
+        'figures_note' => 'Netlify Forms comes with Netlify hosting and is not sold separately. Its details',
+        'sources' => [
+            ['Netlify Forms setup', 'https://docs.netlify.com/manage/forms/setup/'],
+            ['Netlify Forms usage and billing', 'https://docs.netlify.com/manage/forms/usage-and-billing/'],
+            ['Netlify Forms spam filters', 'https://docs.netlify.com/manage/forms/spam-filters/'],
+            ['Netlify privacy statement', 'https://www.netlify.com/privacy/'],
+        ],
+        // [row label, FormHaven, rival]. ":for:N" (the price for N submissions a month), ":min" and ":trial" are filled from config.
+        'rows' => [
+            ['Where forms can run', 'Any host: Cloudflare Pages, Vercel, GitHub Pages, Netlify or your own server', 'Sites deployed on Netlify only'],
+            ['Where submissions are stored', 'EU: Hetzner, Germany', 'United States (under the EU-US Data Privacy Framework and Standard Contractual Clauses)'],
+            ['Company based in', 'Netherlands', 'United States (Netlify, Inc., San Francisco)'],
+            ['How long submissions are kept', 'You set it per form: 1 to 365 days, or none (emailed, then deleted)', 'Until you delete the submission or the form in Netlify'],
+            ['Price', ':min', 'Free and unlimited on Netlify credit-based plans; metered per site on legacy plans'],
+            ['Forms rendered by React, Vue or Svelte', 'Point the form action at your FormHaven address', 'Needs a separate static HTML copy in the deploy so Netlify detects the fields at build time'],
+            ['Spam filtering', 'Honeypot, allowed sites, spam words, a link filter and an invisible bot check, all on our own servers', 'Akismet on every submission, plus an optional honeypot or reCAPTCHA 2 (submissions those two reject are dropped, not kept in spam)'],
+            ['Copies for your client', 'Up to 5 addresses per form, each confirmed by a link, with no FormHaven branding', 'Netlify team members, or confirmed outside addresses where rolled out, sent from a shared Netlify address'],
+            ['AI agent setup', 'MCP server and REST API; an agent can reserve a form before you sign up', 'HTML attributes detected on deploy; submissions readable via the Netlify API'],
+            ['File uploads', 'Not yet', 'Yes, up to 8 MB per submission'],
+        ],
+        'pick_us' => [
+            'You are moving a static site off Netlify to Cloudflare Pages, Vercel, GitHub Pages or your own server',
+            'Your clients want visitor messages stored in Germany by an EU company, or deleted on a schedule',
+            'Your form is rendered by React, Vue or Svelte and you want no hidden HTML duplicate in your build',
+            'You want spam filtered without sending every message to Akismet, and honeypot hits kept where you can check them',
+            'An AI agent builds your client sites and should set up the form and its privacy paragraph too',
+        ],
+        'pick_them' => [
+            'Your site stays on Netlify and nobody asks for EU storage: submissions cost 0 credits on current Netlify plans',
+            'Visitors upload files up to 8 MB through your form',
+            'Your team already manages everything inside the Netlify dashboard',
+        ],
+        'switch' => [
+            'remove' => [
+                '<form name="contact" method="POST" data-netlify="true" netlify-honeypot="bot-field">',
+                '<input type="hidden" name="form-name" value="contact">',
+                '<input name="bot-field" hidden>',
+            ],
+            'add' => [
+                '<form action="{endpoint}" method="POST">',
+                '<input type="text" name="_gotcha" style="display:none" tabindex="-1" autocomplete="off">',
+            ],
+            'keep' => ['<input type="email" name="email" required>'],
+            'note' => 'Take data-netlify="true" (or netlify) and the hidden form-name input off the form, delete any static __forms.html skeleton you kept for React or Vue, and put your FormHaven address in action. Swap Netlify\'s honeypot input for _gotcha. If your form tag had an action="/thanks" path for Netlify\'s custom thank-you page, move that path into a hidden _next input instead. Every named field arrives in your email, and Reply goes to the visitor\'s email field.',
+        ],
+    ],
+
 ];

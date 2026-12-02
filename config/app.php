@@ -56,11 +56,6 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
 
-    // Proxies allowed to tell the app the visitor's IP (App\Http\Middleware\TrustProxies). Empty:
-    // none, the right setting when nothing sits in front of PHP. "*" trusts whoever connects to
-    // PHP, which is only safe when that proxy drops X-Forwarded-For from anyone it does not trust.
-    'trusted_proxies' => env('TRUSTED_PROXIES'),
-
     /*
     |--------------------------------------------------------------------------
     | Application Timezone

@@ -12,6 +12,7 @@ use App\Models\Form;
 use App\Models\FormMonthlyCount;
 use App\Support\MonthlyReport;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -52,7 +53,7 @@ class MonthlyReportTest extends TestCase
             'services.cloudflare_email.token' => 'tok',
         ]);
         // A fresh fake each time: stubs add up, and the first one registered would keep answering.
-        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::swap(new Factory);
         Http::fake(['api.cloudflare.com/*' => Http::response(['success' => $success, 'result' => $result, 'errors' => $success ? [] : [['code' => 1, 'message' => 'down']]])]);
     }
 
@@ -193,7 +194,7 @@ class MonthlyReportTest extends TestCase
         $this->submit($form);
         // Send again: the first is accepted, the other two bounce once more.
         $bounce = ['success' => true, 'result' => ['permanent_bounces' => [$form->user->email]]];
-        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::swap(new Factory);
         Http::fake(['api.cloudflare.com/*' => Http::sequence()->push(['success' => true, 'result' => []])->push($bounce)->push($bounce)]);
         $this->retry($form);
 

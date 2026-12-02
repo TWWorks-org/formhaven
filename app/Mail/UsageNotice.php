@@ -3,6 +3,7 @@
 namespace App\Mail;
 
 use App\Models\User;
+use App\Support\Bill;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
@@ -38,7 +39,7 @@ class UsageNotice extends Mailable implements ShouldQueue
             'paid' => ($plan['key'] ?? null) === 'paid',
             'limit' => $plan['submissions'] ?? 0,
             'cutoff' => $this->user->emailCutoff() ?? 0,
-            'extraPrice' => \App\Support\Bill::format(config('billing.per_form.extra_eur'), ''),
+            'extraPrice' => Bill::format(config('billing.per_form.extra_eur'), ''),
         ]);
     }
 }

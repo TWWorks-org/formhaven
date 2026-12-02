@@ -8,6 +8,7 @@ use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Str;
 
 /**
  * Tells a form's owner that the form reached its daily email limit (App\Support\MailBudget), at
@@ -21,7 +22,7 @@ class MailLimitReached extends Mailable implements ShouldQueue
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: \Illuminate\Support\Str::limit(trim(preg_replace('/[\x00-\x1f\x7f]+/', ' ', $this->formName)), 80).' reached its daily email limit');
+        return new Envelope(subject: Str::limit(trim(preg_replace('/[\x00-\x1f\x7f]+/', ' ', $this->formName)), 80).' reached its daily email limit');
     }
 
     public function content(): Content

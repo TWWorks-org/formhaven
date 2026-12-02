@@ -10,10 +10,12 @@ use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
+use Laravel\Mcp\Server\Attributes\Title;
 use Laravel\Mcp\Server\Tool;
+use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 
-#[\Laravel\Mcp\Server\Attributes\Title('Change email settings')]
-#[\Laravel\Mcp\Server\Tools\Annotations\IsDestructive(false)]
+#[Title('Change email settings')]
+#[IsDestructive(false)]
 #[Name('update_form_emails')]
 #[Description('Set the sender name a form\'s recipients see (e.g. the agency\'s name; empty uses the account name), whether the account owner also gets each submission, whether confirmed recipients can read the form\'s messages on a page linked from their emails, and whether they also get a weekly email with last week\'s count and that link. With notify_owner false and no recipient confirmed yet, the owner still gets them, so nothing is lost. Ask the site owner before turning recipients_can_view on: anyone the email is forwarded to can open that link.')]
 class UpdateFormEmailsTool extends Tool

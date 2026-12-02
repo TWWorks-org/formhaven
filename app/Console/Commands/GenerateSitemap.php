@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Http\Controllers\ContentController;
+use App\Support\Mode;
 use Illuminate\Console\Command;
 use Spatie\Sitemap\Sitemap;
 use Spatie\Sitemap\Tags\Url;
@@ -31,7 +33,7 @@ class GenerateSitemap extends Command
     {
         // A self-hosted install has no public pages (its robots.txt disallows everything), so it gets
         // a valid, empty sitemap: the deploy script runs this command on every deploy and must not fail.
-        if (\App\Support\Mode::selfHosted()) {
+        if (Mode::selfHosted()) {
             Sitemap::create()->writeToFile(public_path('sitemap.xml'));
             $this->info('Self-hosted install: wrote an empty sitemap to '.public_path('sitemap.xml'));
 
@@ -50,14 +52,14 @@ class GenerateSitemap extends Command
         }
 
         $content = [route('templates.index')];
-        foreach (array_keys(\App\Http\Controllers\ContentController::templates()) as $slug) {
+        foreach (array_keys(ContentController::templates()) as $slug) {
             $content[] = route('templates.show', $slug);
         }
-        foreach (array_keys(\App\Http\Controllers\ContentController::alternatives()) as $slug) {
+        foreach (array_keys(ContentController::alternatives()) as $slug) {
             $content[] = route('alternatives.show', $slug);
         }
         $content[] = route('guides.index');
-        foreach (array_keys(\App\Http\Controllers\ContentController::guides()) as $slug) {
+        foreach (array_keys(ContentController::guides()) as $slug) {
             $content[] = route('guides.show', $slug);
         }
         foreach ($content as $url) {

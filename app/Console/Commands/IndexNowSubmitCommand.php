@@ -110,7 +110,7 @@ class IndexNowSubmitCommand extends Command
             return [];
         }
 
-        $dom = new \DOMDocument();
+        $dom = new \DOMDocument;
         if (! @$dom->load($path)) {
             return [];
         }

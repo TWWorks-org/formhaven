@@ -8,10 +8,11 @@ use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
+use Laravel\Mcp\Server\Attributes\Title;
 use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
-#[\Laravel\Mcp\Server\Attributes\Title('Get form code')]
+#[Title('Get form code')]
 #[Name('get_form_code')]
 #[Description('Get ready-to-paste code for a form: plain HTML, a JavaScript fetch call, a React component or an Astro component, with the form\'s real address and the hidden spam trap filled in. Includes the bot-check script line when the form has the bot check on.')]
 #[IsReadOnly]

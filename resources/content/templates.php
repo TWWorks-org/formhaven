@@ -1,5 +1,10 @@
 <?php
 
+use App\Actions\ReceiveSubmission;
+use App\Models\Form;
+use App\Models\FormRecipient;
+use App\Support\Bill;
+
 // Form templates, one page each at /templates/{slug}, rendered by
 // resources/views/content/template.blade.php. Every page must carry its own
 // fields, intro, variations and questions: a shared layout is fine, copied
@@ -64,7 +69,7 @@ return [
 
     'quote-request-form' => (function () {
         $p = config('billing.per_form');
-        $recipients = \App\Models\FormRecipient::MAX_PER_FORM;
+        $recipients = FormRecipient::MAX_PER_FORM;
 
         return [
             'name' => 'Quote request form',
@@ -95,7 +100,7 @@ return [
                 ['Phone and company', 'Optional. Keep phone for a business that calls back rather than emails. Make company required only if the client quotes businesses alone. Each extra required field is one more reason to give up.'],
                 ['What do you need?', 'Required. Rewrite this list for each client with their own four or five services, and whoever reads the request knows who should answer before opening it.'],
                 ['Budget and start date', 'Ranges, so the customer answers in one click and the business can tell a small job from a big one. Cut the budget for work that is only priced after a visit.'],
-                ['Describe the job', 'Required. This is where sizes, the address of the job and a link to photos go. Up to '.number_format(\App\Actions\ReceiveSubmission::MAX_VALUE_LENGTH).' characters are kept, and a request with more than '.\App\Actions\ReceiveSubmission::MAX_LINKS.' links goes to spam.'],
+                ['Describe the job', 'Required. This is where sizes, the address of the job and a link to photos go. Up to '.number_format(ReceiveSubmission::MAX_VALUE_LENGTH).' characters are kept, and a request with more than '.ReceiveSubmission::MAX_LINKS.' links goes to spam.'],
                 ['The hidden fields', '_subject puts New quote request in the email subject, so requests stand out from other mail. _next sends the customer to the /thanks page on the client\'s site; leave it out and they see our thank-you page, with a link back.'],
             ],
             'variations' => [
@@ -107,16 +112,71 @@ return [
                 'heading' => 'Put it live on a client site',
                 'items' => [
                     ['Send the requests to your client', 'Add up to '.$recipients.' addresses besides yours, such as your client\'s. Each one confirms by a link we email them. Their copies show your sender name and no FormHaven branding, and you can stop your own copy once they have confirmed.', ['Send to several addresses', 'guides.show', 'send-form-submissions-to-multiple-emails']],
-                    ['Add the privacy paragraph', 'A quote form collects names, email addresses and phone numbers, so the client\'s privacy policy needs a paragraph about it. Each form in your dashboard gives you one, in English, Dutch or German, filled in from that form\'s own settings. Point the link above the button at that page.', ['The privacy paragraph', 'guides.show', 'contact-form-privacy-policy']],
-                    ['One form per client site', 'You pay '.\App\Support\Bill::format($p['monthly_eur']).' per form a month for the first '.$p['full_price_forms'].' forms and '.\App\Support\Bill::format($p['lower_monthly_eur']).' from the '.\App\Support\Bill::firstLowerForm().', with '.$p['min_forms'].' forms as the smallest bill. Extra recipients come with every form at no extra cost.', ['See pricing', 'pricing', null]],
+                    ['Add the privacy paragraph', 'A quote form collects names, email addresses and phone numbers, so the client\'s privacy policy needs a paragraph about it. Each form in your dashboard gives you one, in eight languages (English, Dutch, German, French, Spanish, Italian, Portuguese or Polish), filled in from that form\'s own settings. Point the link above the button at that page.', ['The privacy paragraph', 'guides.show', 'contact-form-privacy-policy']],
+                    ['One form per client site', 'You pay '.Bill::format($p['monthly_eur']).' per form a month for the first '.$p['full_price_forms'].' forms and '.Bill::format($p['lower_monthly_eur']).' from the '.Bill::firstLowerForm().', with '.$p['min_forms'].' forms as the smallest bill. Extra recipients come with every form at no extra cost.', ['See pricing', 'pricing', null]],
                 ],
             ],
             'faq' => [
                 ['How do customers send photos of the job?', 'By email, once the business replies. FormHaven takes text fields only, so this form asks for a description, and the reply asks for photos. A link to a shared album in the description works too.'],
                 ['Who gets each request?', 'You, until your client presses the link in their confirmation email. From then on they get every request too, and you choose whether you keep your own copy. In every copy, Reply goes to the customer.'],
                 ['Can the thank-you page be on the client\'s site?', 'Yes. The hidden _next field sends the customer to /thanks on the site the form was sent from. Only pages on that site, or on the site saved in the form\'s settings, are accepted. A thank-you page saved in the settings wins over _next.'],
-                ['How long are requests kept?', \App\Models\Form::DEFAULT_RETENTION_DAYS.' days unless you change it. Set any number from 1 to 365 days per form, or keep nothing, so each request is deleted as soon as its emails are sent.'],
-                ['What stops spam on a quote form?', 'The hidden _gotcha field catches the bots that fill in every input. Requests with more than '.\App\Actions\ReceiveSubmission::MAX_LINKS.' links go to spam too. If spam still gets through, add your own spam words, list the client\'s site so copies of the form elsewhere go to spam, or turn on the invisible bot check. Spam is never emailed to you or your client.'],
+                ['How long are requests kept?', Form::DEFAULT_RETENTION_DAYS.' days unless you change it. Set any number from 1 to 365 days per form, or keep nothing, so each request is deleted as soon as its emails are sent.'],
+                ['What stops spam on a quote form?', 'The hidden _gotcha field catches the bots that fill in every input. Requests with more than '.ReceiveSubmission::MAX_LINKS.' links go to spam too. If spam still gets through, add your own spam words, list the client\'s site so copies of the form elsewhere go to spam, or turn on the invisible bot check. Spam is never emailed to you or your client.'],
+            ],
+        ];
+    })(),
+
+    'feedback-form' => (function () {
+        $p = config('billing.per_form');
+        $recipients = FormRecipient::MAX_PER_FORM;
+
+        return [
+            'name' => 'Feedback form',
+            'title' => 'HTML feedback form template that emails and stores replies',
+            'description' => 'A copy-paste HTML feedback form template with rating, topic, message and optional email. Responses are stored in the EU, spam filtered and emailed to you.',
+            'h1' => 'HTML feedback form that works without a server',
+            'intro' => 'Ask visitors how a page or job went without adding a survey widget. Paste the HTML into your site, point the action at your FormHaven address, and each response lands in your inbox and stays searchable in your dashboard, stored in the EU.',
+            'card' => 'Rating, topic, message and an optional reply address',
+            'notice' => null,
+            'submit' => 'Send feedback',
+            'hidden' => [
+                ['_subject', 'New website feedback'],
+                ['_next', '/thanks'],
+            ],
+            'fields' => [
+                ['rating', 'How was your experience?', 'select', true, ['5 (Worked well)', '4 (Good, small rough edges)', '3 (Okay)', '2 (Hard to use)', '1 (Did not work)']],
+                ['topic', 'What is this about?', 'select', true, ['Website or page', 'Product or service', 'Support', 'Pricing', 'Something else']],
+                ['message', 'What worked or got in your way?', 'textarea', true],
+                ['page_or_order', 'Page or order number (optional)', 'text', false],
+                ['email', 'Your email, if you want a reply (optional)', 'email', false],
+            ],
+            'footnote' => ['We read every note to improve our service.', 'How we handle your data'],
+            'field_notes' => [
+                ['How was your experience?', 'Required. A five-point select works in plain HTML with no script, exports cleanly to CSV and lets you spot low scores in your inbox at a glance.'],
+                ['What is this about?', 'Required. Swap the five options for the parts of your client\'s business so bug reports and billing questions sort themselves.'],
+                ['What worked or got in your way?', 'Required. Asking a concrete question gets specifics instead of one-word answers. Up to '.number_format(ReceiveSubmission::MAX_VALUE_LENGTH).' characters are stored per field, and messages with more than '.ReceiveSubmission::MAX_LINKS.' links go straight to spam.'],
+                ['Page or order number', 'Optional. Gives you context when someone reports a broken page or a late delivery. On a static site you can also pre-fill it from the page URL in a hidden input.'],
+                ['Your email, if you want a reply', 'Optional on purpose. Visitors report problems more candidly when they do not have to hand over an email address. When someone does fill it in, pressing Reply in your inbox answers them directly.'],
+                ['The hidden fields', '_subject tags every notification email as New website feedback, and _next sends the visitor to /thanks on the site after they submit. Leave _next out to use our default thank-you page with a link back.'],
+            ],
+            'variations' => [
+                ['One-question pulse at the bottom of docs', 'Keep only the rating select and the message textarea, and add a hidden input named page_url with the current path. Readers answer in ten seconds without leaving the docs layout.'],
+                ['Post-project check-in for agencies', 'Link clients to a dedicated /feedback page after launch, swap topic for project phase, and make email required if you track responses by client.'],
+                ['Keep feedback on the page with fetch', 'Post the form with fetch and an Accept: application/json header so the thank-you message replaces the form inline without a page reload.'],
+            ],
+            'setup' => [
+                'heading' => 'Put it live on a client site',
+                'items' => [
+                    ['Route copies to the right team', 'Add up to '.$recipients.' confirmed recipient addresses per form, with no FormHaven branding on their emails, or export every stored response as CSV from the dashboard.', ['Send to several addresses', 'guides.show', 'send-form-submissions-to-multiple-emails']],
+                    ['Add the privacy paragraph', 'Even an optional email field collects personal data when filled in. Each form generates a ready-to-check privacy paragraph in eight languages from its live retention and storage settings.', ['The privacy paragraph', 'guides.show', 'contact-form-privacy-policy']],
+                    ['Counted like any other form', 'Forms cost '.Bill::format($p['monthly_eur']).' per form a month for the first '.$p['full_price_forms'].' forms and '.Bill::format($p['lower_monthly_eur']).' from the '.Bill::firstLowerForm().', starting at '.$p['min_forms'].' forms, with '.number_format($p['submissions']).' monthly submissions added to your pool per form.', ['See pricing', 'pricing', null]],
+                ],
+            ],
+            'faq' => [
+                ['Why use an HTML feedback form template instead of a survey widget?', 'A plain HTML form takes your site\'s own CSS and keeps every response in the EU under your retention setting, with no third-party script or cookies on the page.'],
+                ['What happens when a visitor leaves the email field blank?', 'The feedback is stored and emailed to you as normal, without a Reply-To header. If a visitor types an invalid email address such as a@b, the form asks them to fix it or clear the field.'],
+                ['Can I export responses to a spreadsheet?', 'Yes. Every stored response can be searched in the dashboard and downloaded as a CSV file with one column per field, or forwarded to your own endpoint via signed webhook.'],
+                ['How long are feedback submissions kept?', Form::DEFAULT_RETENTION_DAYS.' days by default. You can set any retention period from 1 to 365 days on the form, or keep nothing so each note is emailed and then deleted.'],
             ],
         ];
     })(),

@@ -3,12 +3,15 @@
 namespace Tests\Feature;
 
 use App\Mail\AbuseReportFiled;
+use App\Mail\AbuseReportReceived;
 use App\Mail\AccountDeletionLink;
 use App\Mail\EmailAddressChanged;
-use App\Mail\AbuseReportReceived;
 use App\Models\AbuseReport;
 use App\Models\Form;
 use App\Models\User;
+use App\Support\PrivacyText;
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -390,7 +393,7 @@ class LegalComplianceTest extends TestCase
         $this->artisan('queue:prune-failed', ['--hours' => 168])->assertSuccessful();
 
         $this->assertSame(['recent'], DB::table('failed_jobs')->pluck('uuid')->all());
-        $this->assertTrue(collect(app(\Illuminate\Console\Scheduling\Schedule::class)->events())
+        $this->assertTrue(collect(app(Schedule::class)->events())
             ->contains(fn ($event) => str_contains($event->command, 'queue:prune-failed') && str_contains($event->command, '168')),
             'the daily prune of failed jobs is not scheduled');
     }
@@ -463,11 +466,21 @@ class LegalComplianceTest extends TestCase
         $this->assertStringContainsString("backup copies within {$nights} days", $this->get('/legal/terms')->getContent());
 
         // The paragraph site owners paste into their own privacy policy, for a form that keeps messages and one that keeps none.
-        $phrases = ['en' => "up to {$nights} days longer", 'nl' => "hooguit {$nights} dagen langer", 'de' => "höchstens {$nights} Tage länger"];
+        $phrases = [
+            'en' => "up to {$nights} days longer",
+            'nl' => "hooguit {$nights} dagen langer",
+            'de' => "höchstens {$nights} Tage länger",
+            'fr' => "jusqu'à {$nights} jours supplémentaires",
+            'es' => "hasta {$nights} días más",
+            'it' => "fino a {$nights} giorni in più",
+            'pt' => "até mais {$nights} dias",
+            'pl' => "do {$nights} dni dłużej",
+        ];
+        $this->assertSame(PrivacyText::LANGUAGES, array_keys($phrases));
         foreach ([true, false] as $store) {
-            $form = new \App\Models\Form(['retention_days' => 30, 'store_submissions' => $store]);
+            $form = new Form(['retention_days' => 30, 'store_submissions' => $store]);
             foreach ($phrases as $lang => $phrase) {
-                $text = \App\Support\PrivacyText::for($form, $lang);
+                $text = PrivacyText::for($form, $lang);
                 $this->assertStringContainsString($phrase, $text['paragraph'], "The {$lang} privacy text no longer states the backup copies");
                 $this->assertSame((int) $nights, $text['facts']['backup_copies_kept_days']);
             }
@@ -484,7 +497,7 @@ class RecordingSubscription extends Subscription
 
     public static bool $fail = false;
 
-    public function items(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function items(): HasMany
     {
         return $this->hasMany(Cashier::$subscriptionItemModel, 'subscription_id');
     }

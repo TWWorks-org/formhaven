@@ -7,10 +7,12 @@ use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
+use Laravel\Mcp\Server\Attributes\Title;
 use Laravel\Mcp\Server\Tool;
+use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 
-#[\Laravel\Mcp\Server\Tools\Annotations\IsDestructive]
-#[\Laravel\Mcp\Server\Attributes\Title('Remove an email recipient')]
+#[IsDestructive]
+#[Title('Remove an email recipient')]
 #[Name('remove_recipient')]
 #[Description('Stop emailing a form\'s submissions to an address added with add_recipient. The account owner keeps getting them if notify_owner is on.')]
 class RemoveRecipientTool extends Tool

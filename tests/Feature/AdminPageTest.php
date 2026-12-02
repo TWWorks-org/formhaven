@@ -2,11 +2,16 @@
 
 namespace Tests\Feature;
 
+use App\Http\Middleware\EnsureOwner;
+use App\Jobs\SyncFormQuantity;
 use App\Models\Form;
 use App\Models\FormClaim;
 use App\Models\User;
 use App\Support\AdminStats;
+use App\Support\Bill;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Livewire\Volt\Volt;
 use Tests\TestCase;
@@ -42,13 +47,45 @@ class AdminPageTest extends TestCase
     {
         $this->get('/admin')->assertRedirect('/login');
 
-        $this->actingAs(User::factory()->create())->get('/admin')->assertNotFound();
+        $this->actingAs(User::factory()->create())
+            ->get('/admin')
+            ->assertNotFound()
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+
         // An owner address that was never verified is not an owner (User::isOwner).
         $unverified = User::factory()->unverified()->create(['email' => 'boss@formhaven.test']);
         $this->assertFalse($unverified->isOwner());
+        $this->actingAs($unverified)
+            ->get('/admin')
+            ->assertNotFound()
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
         $unverified->delete();
 
-        $this->actingAs($this->owner())->get('/admin')->assertOk()->assertSee('Every account on FormHaven');
+        $this->actingAs($this->owner())
+            ->get('/admin')
+            ->assertOk()
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+            ->assertSee('Every account on FormHaven');
+    }
+
+    public function test_ensure_owner_middleware_returns_404_with_noindex_for_non_owners(): void
+    {
+        Route::middleware(['web', EnsureOwner::class])->get('/_test/owner-only', fn () => 'secret');
+
+        $this->get('/_test/owner-only')
+            ->assertNotFound()
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+
+        $this->actingAs(User::factory()->create())
+            ->get('/_test/owner-only')
+            ->assertNotFound()
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+
+        $this->actingAs($this->owner())
+            ->get('/_test/owner-only')
+            ->assertOk()
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+            ->assertSee('secret');
     }
 
     public function test_the_admin_link_shows_for_the_owner_only(): void
@@ -67,7 +104,7 @@ class AdminPageTest extends TestCase
         $unconfirmed = User::factory()->unverified()->create();
         $monthly = User::factory()->create(['trial_ends_at' => now()->subDays(30)]);
         $this->subscribe($monthly, 'price_form_m', 'active', 12);
-        \Illuminate\Support\Facades\Bus::fake([\App\Jobs\SyncFormQuantity::class]);
+        Bus::fake([SyncFormQuantity::class]);
         Form::factory()->count(11)->for($monthly)->create();
         $yearly = User::factory()->create(['trial_ends_at' => now()->subDays(30)]);
         $this->subscribe($yearly, 'price_form_y');
@@ -95,7 +132,7 @@ class AdminPageTest extends TestCase
         $this->assertSame(6, $totals['accounts'], 'The owner account is not a customer');
         $this->assertSame(2, $totals['paying']);
         // 12 monthly units (10 full, 2 at the lower price) plus 5 yearly units / 12, priced from config, not typed here.
-        $expected = (int) round(\App\Support\Bill::monthly(12) + \App\Support\Bill::yearly(5) / 12);
+        $expected = (int) round(Bill::monthly(12) + Bill::yearly(5) / 12);
         $this->assertSame(15, $expected, '€11 a month plus €50 a year / 12');
         $this->assertSame($expected, $totals['mrr']);
 

@@ -175,7 +175,7 @@ class OAuthTest extends TestCase
     public function test_registration_refuses_unsafe_redirects(): void
     {
         foreach ([[], ['http://evil.example/cb'], ['javascript:alert(1)'], ['https://x.example/cb#frag'],
-            ['http://localhost\\@evil.example/cb'], ['http://localhost:1@evil.example/cb'], ['https://user@claude.ai/cb'], ["https://claude.ai/c b"], ['https://bad_host!/cb']] as $uris) {
+            ['http://localhost\\@evil.example/cb'], ['http://localhost:1@evil.example/cb'], ['https://user@claude.ai/cb'], ['https://claude.ai/c b'], ['https://bad_host!/cb']] as $uris) {
             $this->postJson('/oauth/register', ['client_name' => 'X', 'redirect_uris' => $uris])->assertStatus(400)->assertJsonPath('error', 'invalid_redirect_uri');
         }
         $this->postJson('/oauth/register', ['redirect_uris' => ['http://127.0.0.1/callback']])->assertCreated()->assertJsonPath('client_name', 'MCP client');

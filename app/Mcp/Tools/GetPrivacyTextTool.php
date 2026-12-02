@@ -8,12 +8,13 @@ use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
+use Laravel\Mcp\Server\Attributes\Title;
 use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
-#[\Laravel\Mcp\Server\Attributes\Title('Get privacy policy text')]
+#[Title('Get privacy policy text')]
 #[Name('get_privacy_text')]
-#[Description('Get the paragraph the website\'s privacy policy needs for this form, in English, Dutch or German, filled in from the form\'s real settings: who processes the messages, where they are stored, who sends the emails and how long FormHaven keeps a copy. Also returns a one-line notice to put above the form\'s submit button. Add the paragraph to the site\'s privacy page and tell the site owner to check it; it is not legal advice.')]
+#[Description('Get the paragraph the website\'s privacy policy needs for this form, in English, Dutch, German, French, Spanish, Italian, Portuguese or Polish, filled in from the form\'s real settings: who processes the messages, where they are stored, who sends the emails and how long FormHaven keeps a copy. Also returns a one-line notice to put above the form\'s submit button. Add the paragraph to the site\'s privacy page and tell the site owner to check it; it is not legal advice.')]
 #[IsReadOnly]
 class GetPrivacyTextTool extends Tool
 {
@@ -38,7 +39,7 @@ class GetPrivacyTextTool extends Tool
     {
         return [
             'form_id' => $schema->string()->description('The form id from list_forms or create_form.')->required(),
-            'language' => $schema->string()->enum(PrivacyText::LANGUAGES)->description('en (default), nl or de: the language of the website\'s privacy policy.'),
+            'language' => $schema->string()->enum(PrivacyText::LANGUAGES)->description('en (default), nl, de, fr, es, it, pt or pl: the language of the website\'s privacy policy.'),
         ];
     }
 }

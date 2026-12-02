@@ -47,7 +47,6 @@ class BusinessReport
         $this->notes[] = 'mrr is the list price of the units each paying subscription carries now (yearly / 12), before discounts and without the extra-submission charges.';
         $this->notes[] = 'Cohort activity reads subscription start and end dates only: a plan that was past due on day 30 or 90 but not yet ended counts as active.';
         $this->notes[] = 'acquisition is null: no referrer, utm source or landing page is stored at signup.';
-        $this->notes[] = 'cancelReasons is null: cancelling happens in the Stripe billing portal and no reason is stored here.';
 
         return [
             'version' => 1,
@@ -61,7 +60,7 @@ class BusinessReport
             'paidCohorts' => $hosted ? $this->cohorts($firstPaid) : [],
             'revenuePerCustomer' => $money['revenuePerCustomer'],
             'acquisition' => null,
-            'cancelReasons' => null,
+            'cancelReasons' => $hosted ? $this->cancelReasons($start, $end) : [],
             'notes' => $this->notes,
         ];
     }
@@ -348,6 +347,67 @@ class BusinessReport
             ])
             ->values()
             ->all();
+    }
+
+    /**
+     * Up to 50 cancellation feedback entries whose canceled_at falls in [start, end), newest first.
+     * Owner accounts are left out and emails/URLs are stripped from comments.
+     */
+    private function cancelReasons(CarbonImmutable $start, CarbonImmutable $end): array
+    {
+        return DB::table('cancellation_feedback')
+            ->where('canceled_at', '>=', $start)
+            ->where('canceled_at', '<', $end)
+            ->when($this->ownerIds !== [], fn ($q) => $q->where(fn ($q) => $q
+                ->whereNull('user_id')
+                ->orWhereNotIn('user_id', $this->ownerIds)))
+            ->orderByDesc('canceled_at')
+            ->orderByDesc('id')
+            ->limit(50)
+            ->get()
+            ->map(function (object $row): array {
+                $wasTrial = (bool) $row->was_trial;
+                $tenureDays = $row->tenure_days !== null ? (int) $row->tenure_days : null;
+                $activationCount = $row->activation_count !== null ? (int) $row->activation_count : null;
+                $plan = $row->plan !== null && $row->plan !== '' ? (string) $row->plan : null;
+
+                $meta = array_values(array_filter([
+                    $wasTrial ? 'trial' : 'paid',
+                    $tenureDays !== null ? 'day '.$tenureDays : null,
+                    $plan,
+                    $activationCount !== null ? $activationCount.' '.($activationCount === 1 ? 'form' : 'forms') : null,
+                ], fn ($part) => $part !== null));
+
+                $prefix = '['.$row->reason_code.' | '.implode(', ', $meta).']';
+                $comment = $this->sanitizeComment($row->comment);
+
+                return [
+                    'at' => (int) CarbonImmutable::parse($row->canceled_at, 'UTC')->getTimestampMs(),
+                    'kind' => $wasTrial ? 'trial_cancel' : 'cancel',
+                    'reason' => $comment !== '' ? $prefix.' '.$comment : $prefix,
+                    'reasonCode' => (string) $row->reason_code,
+                    'plan' => $plan,
+                    'wasTrial' => $wasTrial,
+                    'tenureDays' => $tenureDays,
+                    'activationCount' => $activationCount,
+                    'source' => (string) $row->source,
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    private function sanitizeComment(?string $comment): string
+    {
+        if ($comment === null || trim($comment) === '') {
+            return '';
+        }
+
+        $clean = preg_replace('/[^\s<>,;:"]+@[^\s<>,;:"]+/', '[address]', $comment);
+        $clean = preg_replace('#https?://[^\s<>"\']+|www\.[^\s<>"\']+#i', '[url]', (string) $clean);
+        $clean = preg_replace('/[\x{2013}\x{2014}]/u', '-', (string) $clean);
+
+        return trim((string) preg_replace('/\s+/', ' ', (string) $clean));
     }
 
     /** @return list<int> the same accounts AdminStats leaves out (User::isOwner()) */

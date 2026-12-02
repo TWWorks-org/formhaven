@@ -7,6 +7,7 @@ use App\Models\DeliveryFailure;
 use App\Models\Form;
 use App\Models\FormRecipient;
 use App\Models\Submission;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Reports to DidMyFormSend (didmyformsend.com), the owner's separate monitor, whether a form's
@@ -118,7 +119,7 @@ final class DidMyFormSend
             );
         } catch (\Throwable $e) {
             // Never the key: the job carries none, and this names only the class of the problem.
-            \Illuminate\Support\Facades\Log::warning('DidMyFormSend report not queued', ['submission_id' => $submission->id, 'error' => class_basename($e)]);
+            Log::warning('DidMyFormSend report not queued', ['submission_id' => $submission->id, 'error' => class_basename($e)]);
         }
     }
 

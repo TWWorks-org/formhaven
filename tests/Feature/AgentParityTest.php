@@ -8,6 +8,7 @@ use App\Mcp\Tools\GetPrivacyTextTool;
 use App\Mcp\Tools\UpdateFormTool;
 use App\Models\Form;
 use App\Models\User;
+use App\Support\DidMyFormSend;
 use App\Support\WebhookTarget;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Volt\Volt;
@@ -96,7 +97,7 @@ class AgentParityTest extends TestCase
     public function test_a_malformed_didmyformsend_key_is_refused_the_same_way_by_rest_mcp_and_the_dashboard(): void
     {
         $form = Form::factory()->create();
-        $message = \App\Support\DidMyFormSend::KEY_MESSAGE;
+        $message = DidMyFormSend::KEY_MESSAGE;
 
         $this->patchJson("/api/v1/forms/{$form->public_id}", ['monitor_key' => 'fmh_123'], $this->key($form->user))
             ->assertUnprocessable()->assertJsonPath('errors.monitor_key.0', $message);
@@ -165,7 +166,54 @@ class AgentParityTest extends TestCase
         $this->assertStringContainsString('in den Niederlanden', $de['paragraph']);
         $this->assertSame('Kontaktformular', $de['heading']);
 
-        $this->getJson("{$url}?lang=fr", $headers)->assertUnprocessable()->assertJsonPath('message', 'lang must be one of: en, nl, de.');
+        $expectedKeepNone = [
+            'fr' => ['Formulaire de contact', '(Pays-Bas)', 'FormHaven supprime vos réponses dès que', '1 jour au maximum'],
+            'es' => ['Formulario de contacto', '(Países Bajos)', 'FormHaven elimina sus respuestas tan pronto', 'máximo de 1 día'],
+            'it' => ['Modulo di contatto', '(Paesi Bassi)', 'FormHaven elimina le tue risposte non appena', 'massimo 1 giorno'],
+            'pt' => ['Formulário de contacto', '(Países Baixos)', 'O FormHaven elimina as suas respostas assim que', 'máximo, 1 dia'],
+            'pl' => ['Formularz kontaktowy', '(Holandia)', 'FormHaven usuwa Twoje odpowiedzi natychmiast', 'maksymalnie 1 dzień'],
+        ];
+        foreach ($expectedKeepNone as $lang => [$heading, $country, $nonePhrase, $noneOne]) {
+            $data = $this->getJson("{$url}?lang={$lang}", $headers)->assertOk()->json('data');
+            $this->assertSame($heading, $data['heading']);
+            $this->assertStringContainsString($country, $data['paragraph']);
+            $this->assertStringContainsString(config("legal.hosting.place.{$lang}"), $data['paragraph']);
+            $this->assertStringContainsString($nonePhrase, $data['paragraph']);
+            $this->assertStringContainsString($noneOne, $data['paragraph']);
+            $this->assertDoesNotMatchRegularExpression('/[\x{2013}\x{2014}]/u', $data['paragraph']);
+        }
+
+        $form->update(['retention_days' => 14]);
+        foreach (['fr' => '14 jours au maximum', 'es' => 'máximo de 14 días', 'it' => 'massimo 14 giorni', 'pt' => 'máximo, 14 dias', 'pl' => 'maksymalnie 14 dni'] as $lang => $phrase) {
+            $this->assertStringContainsString($phrase, $this->getJson("{$url}?lang={$lang}", $headers)->assertOk()->json('data.paragraph'));
+        }
+
+        // Check 1-day and multi-day retention phrasing for the five new languages too.
+        $form->update(['store_submissions' => true, 'retention_days' => 1]);
+        $oneDay = [
+            'fr' => 'après 1 jour.',
+            'es' => 'después de 1 día.',
+            'it' => 'dopo 1 giorno.',
+            'pt' => 'após 1 dia.',
+            'pl' => 'po 1 dniu.',
+        ];
+        foreach ($oneDay as $lang => $phrase) {
+            $this->assertStringContainsString($phrase, $this->getJson("{$url}?lang={$lang}", $headers)->assertOk()->json('data.paragraph'));
+        }
+
+        $form->update(['retention_days' => 14]);
+        $multiDay = [
+            'fr' => 'après 14 jours.',
+            'es' => 'después de 14 días.',
+            'it' => 'dopo 14 giorni.',
+            'pt' => 'após 14 dias.',
+            'pl' => 'po 14 dniach.',
+        ];
+        foreach ($multiDay as $lang => $phrase) {
+            $this->assertStringContainsString($phrase, $this->getJson("{$url}?lang={$lang}", $headers)->assertOk()->json('data.paragraph'));
+        }
+
+        $this->getJson("{$url}?lang=xx", $headers)->assertUnprocessable()->assertJsonPath('message', 'lang must be one of: en, nl, de, fr, es, it, pt, pl.');
         // The guard remembers the last user within one test; forget it so the other key is read.
         $this->app['auth']->forgetGuards();
         $this->getJson($url, $this->key(User::factory()->create()))->assertNotFound();
@@ -175,10 +223,19 @@ class AgentParityTest extends TestCase
     {
         $form = Form::factory()->create(['retention_days' => 14]);
 
-        FormHavenServer::actingAs($form->user)->tool(GetPrivacyTextTool::class, ['form_id' => $form->public_id, 'language' => 'nl'])
-            ->assertOk()->assertSee(['Contactformulier', 'na 14 dagen']);
-        FormHavenServer::actingAs($form->user)->tool(GetPrivacyTextTool::class, ['form_id' => $form->public_id, 'language' => 'fr'])
-            ->assertHasErrors(['language must be one of: en, nl, de.']);
+        foreach ([
+            'nl' => ['Contactformulier', 'na 14 dagen'],
+            'fr' => ['Formulaire de contact', 'après 14 jours'],
+            'es' => ['Formulario de contacto', 'después de 14 días'],
+            'it' => ['Modulo di contatto', 'dopo 14 giorni'],
+            'pt' => ['Formulário de contacto', 'após 14 dias'],
+            'pl' => ['Formularz kontaktowy', 'po 14 dniach'],
+        ] as $lang => $expected) {
+            FormHavenServer::actingAs($form->user)->tool(GetPrivacyTextTool::class, ['form_id' => $form->public_id, 'language' => $lang])
+                ->assertOk()->assertSee($expected);
+        }
+        FormHavenServer::actingAs($form->user)->tool(GetPrivacyTextTool::class, ['form_id' => $form->public_id, 'language' => 'xx'])
+            ->assertHasErrors(['language must be one of: en, nl, de, fr, es, it, pt, pl.']);
     }
 
     public function test_the_dashboard_shows_the_privacy_text_and_the_react_tab(): void
@@ -190,6 +247,11 @@ class AgentParityTest extends TestCase
             ->assertSee('Privacy text')
             ->assertSee('FormHaven deletes its copy after 45 days.')
             ->assertSee('Kontaktformular')
+            ->assertSee('Formulaire de contact')
+            ->assertSee('Formulario de contacto')
+            ->assertSee('Modulo di contatto')
+            ->assertSee('Formulário de contacto')
+            ->assertSee('Formularz kontaktowy')
             ->assertSee('useState');
     }
 

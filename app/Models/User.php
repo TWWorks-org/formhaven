@@ -3,7 +3,13 @@
 namespace App\Models;
 
 use App\Mail\UsageNotice;
+use App\Support\AccountMail;
+use App\Support\MailBudget;
+use App\Support\Mode;
+use App\Support\SecurityLog;
 use App\Support\Umami;
+use Carbon\CarbonInterface;
+use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -12,22 +18,24 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Laravel\Cashier\Billable;
 use Laravel\Sanctum\HasApiTokens;
+use Laravel\Sanctum\PersonalAccessToken;
 
 // Verified email is required: submissions are mailed to it, so an unverified
 // address would let anyone point form spam at someone else's inbox.
 class User extends Authenticatable implements MustVerifyEmail
 {
-    /** @use HasFactory<\Database\Factories\UserFactory> */
+    /** @use HasFactory<UserFactory> */
     use Billable, HasApiTokens, HasFactory, Notifiable;
 
     protected static function booted(): void
     {
         // Every new account on the hosted service starts on a no-card trial. A self-hosted install has none.
         static::creating(function (User $user) {
-            if (\App\Support\Mode::hosted()) {
+            if (Mode::hosted()) {
                 $user->trial_ends_at ??= now()->addDays(config('billing.trial_days'));
             }
         });
@@ -50,8 +58,8 @@ class User extends Authenticatable implements MustVerifyEmail
                 $subscription->delete();
             });
             $user->tokens()->delete();
-            \App\Models\OAuthRefreshToken::where('user_id', $user->id)->delete();
-            \App\Models\OAuthCode::where('user_id', $user->id)->delete();
+            OAuthRefreshToken::where('user_id', $user->id)->delete();
+            OAuthCode::where('user_id', $user->id)->delete();
             DB::table('sessions')->where('user_id', $user->id)->delete();
         });
 
@@ -64,7 +72,7 @@ class User extends Authenticatable implements MustVerifyEmail
         });
 
         // Whichever way an account goes (settings, the emailed link, the admin page).
-        static::deleted(fn (User $user) => \App\Support\SecurityLog::event('account.deleted', ['user_id' => $user->id]));
+        static::deleted(fn (User $user) => SecurityLog::event('account.deleted', ['user_id' => $user->id]));
     }
 
     /**
@@ -116,7 +124,7 @@ class User extends Authenticatable implements MustVerifyEmail
     /** The link in the Monday email that turns it off. Never expires: it sits in every one we send. */
     public function digestStopUrl(): string
     {
-        return \Illuminate\Support\Facades\URL::signedRoute('digest.stop', $this);
+        return URL::signedRoute('digest.stop', $this);
     }
 
     /**
@@ -154,7 +162,7 @@ class User extends Authenticatable implements MustVerifyEmail
         $token = $this->currentAccessToken();
 
         // "*": a dashboard API key. "mcp:use": a person signed an MCP client in with OAuth and agreed to the whole account.
-        if (! $token instanceof \Laravel\Sanctum\PersonalAccessToken || array_intersect(['*', 'mcp:use'], $token->abilities ?? []) !== []) {
+        if (! $token instanceof PersonalAccessToken || array_intersect(['*', 'mcp:use'], $token->abilities ?? []) !== []) {
             return null;
         }
 
@@ -228,7 +236,7 @@ class User extends Authenticatable implements MustVerifyEmail
     public function planKey(): ?string
     {
         return match (true) {
-            \App\Support\Mode::selfHosted() => 'self_hosted',
+            Mode::selfHosted() => 'self_hosted',
             $this->isOwner() => 'owner',
             $this->isPaying() => 'paid',
             $this->onGenericTrial() => 'trial',
@@ -279,7 +287,7 @@ class User extends Authenticatable implements MustVerifyEmail
      * submissions already filled. This month also counts the units billed now; a past month with no
      * recorded peak falls back to the minimum.
      */
-    public function poolUnits(\Carbon\CarbonInterface $at): int
+    public function poolUnits(CarbonInterface $at): int
     {
         $peak = (int) MonthlyUsage::where('user_id', $this->id)->where('month', MonthlyUsage::monthOf($at))->value('peak_units');
         $now = MonthlyUsage::monthOf($at) === MonthlyUsage::monthOf(now()) ? $this->billedUnits() : config('billing.per_form.min_forms');
@@ -288,7 +296,7 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /** Thousands of submissions past the month's pool, added to the next invoice: 0 when the month stayed inside it. */
-    public function extraUnits(int $submissions, ?\Carbon\CarbonInterface $at = null): int
+    public function extraUnits(int $submissions, ?CarbonInterface $at = null): int
     {
         $pool = config('billing.per_form.submissions') * $this->poolUnits($at ?? now());
 
@@ -312,21 +320,21 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function accountMailPool(): string
     {
-        return $this->first_verified_at ? \App\Support\MailBudget::ACCOUNT : \App\Support\MailBudget::SIGNUP;
+        return $this->first_verified_at ? MailBudget::ACCOUNT : MailBudget::SIGNUP;
     }
 
     /** Account mail comes out of its pool (App\Support\AccountMail); none left: not sent. */
     public function sendEmailVerificationNotification(): void
     {
-        if (\App\Support\AccountMail::take('verify', $this)) {
+        if (AccountMail::take('verify', $this)) {
             parent::sendEmailVerificationNotification();
         }
     }
 
     public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
     {
-        if (\App\Support\AccountMail::take('password_reset', $this)) {
-            \App\Support\SecurityLog::event('password.reset_link_sent', ['user_id' => $this->id]);
+        if (AccountMail::take('password_reset', $this)) {
+            SecurityLog::event('password.reset_link_sent', ['user_id' => $this->id]);
             parent::sendPasswordResetNotification($token);
         }
     }

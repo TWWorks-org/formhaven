@@ -16,7 +16,7 @@ There are two ways to use it:
 - An outgoing webhook per form (HTTPS), retried when the receiver is down.
 - CSV export of a form's submissions.
 - Retention per form: keep submissions 1 to 365 days, or keep none and only email them.
-- The paragraph your site's privacy policy needs, in English, Dutch and German.
+- The paragraph your site's privacy policy needs, in eight languages (English, Dutch, German, French, Spanish, Italian, Portuguese and Polish).
 - Daily mail limits, overall and per form, so a flooded form cannot use up your SMTP quota. Mail over a limit is kept and can be sent again later.
 - A REST API and an MCP server with the same settings as the dashboard, plus `POST /api/v1/start`, which lets an agent reserve a form that you then activate with one click.
 
@@ -236,7 +236,7 @@ All settings live in `.env`. These are the ones you are likely to touch. After a
 | `WEBHOOK_BLOCKED_IPS` | More IPs or CIDR ranges webhooks may not reach, comma-separated. | empty |
 | `OAUTH_KNOWN_REDIRECT_HOSTS` | MCP clients that sign in with OAuth. Others still work, and their consent screen shows a warning. | `claude.ai` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Shows "Continue with Google" on the login page. Redirect URI: `APP_URL/auth/google/callback`. | empty (button hidden) |
-| `LEGAL_ENTITY`, `LEGAL_COUNTRY_EN`, `LEGAL_HOSTING_PROVIDER`, `LEGAL_HOSTING_PLACE_EN`, `LEGAL_MAILER` | Optional. Who runs the install, where it stores data ("Place, Country") and who sends its mail, as the privacy-policy paragraph should name them. `_NL` and `_DE` versions exist for the other two languages. Left empty, the paragraph says the site owner runs its own install. | empty |
+| `LEGAL_ENTITY`, `LEGAL_COUNTRY_EN`, `LEGAL_HOSTING_PROVIDER`, `LEGAL_HOSTING_PLACE_EN`, `LEGAL_MAILER` | Optional. Who runs the install, where it stores data ("Place, Country") and who sends its mail, as the privacy-policy paragraph should name them. `_NL`, `_DE`, `_FR`, `_ES`, `_IT`, `_PT` and `_PL` versions exist for the other languages. Left empty, the paragraph says the site owner runs its own install. | empty |
 | `DB_DATABASE` | Path to the SQLite file. | `database/database.sqlite` |
 | `LOG_LEVEL` | How much goes into `storage/logs/laravel.log`. | `debug` |
 

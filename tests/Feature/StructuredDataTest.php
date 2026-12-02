@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\ContentController;
 use App\Http\Controllers\LegalController;
+use App\Support\Bill;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -181,7 +182,7 @@ class StructuredDataTest extends TestCase
 
         // The llms.txt answer carries a link on the page: the schema keeps its words, not its tag.
         $this->assertStringEndsWith('The details are in llms.txt.', $byQuestion['Can an AI agent set it up for me?'] ?? '');
-        $this->assertStringContainsString(\App\Support\Bill::format(config('billing.per_form.monthly_eur')).' per form a month', $byQuestion['Is there a free plan?'] ?? '');
+        $this->assertStringContainsString(Bill::format(config('billing.per_form.monthly_eur')).' per form a month', $byQuestion['Is there a free plan?'] ?? '');
 
         $pricing = $this->itemsOfType($this->blocks('/pricing', $this->get('/pricing')->getContent()), 'FAQPage')[0]['mainEntity'] ?? [];
         $byQuestion = array_combine(array_column($pricing, 'name'), array_column(array_column($pricing, 'acceptedAnswer'), 'text'));

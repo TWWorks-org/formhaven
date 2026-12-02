@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as GoogleUser;
 use Tests\TestCase;
@@ -74,17 +76,17 @@ class GoogleLoginTest extends TestCase
         // Someone signs up with Anna's address and a password, never verifies, keeps an API key.
         $squatter = User::factory()->unverified()->create(['email' => 'anna@example.net', 'password' => 'squatter-pass', 'remember_token' => 'squat']);
         $squatter->createToken('squatter');
-        \Illuminate\Support\Facades\DB::table('sessions')->insert(['id' => 'squat-session', 'user_id' => $squatter->id, 'payload' => '', 'last_activity' => time()]);
+        DB::table('sessions')->insert(['id' => 'squat-session', 'user_id' => $squatter->id, 'payload' => '', 'last_activity' => time()]);
 
         $this->googleReturns('g-123', 'anna@example.net');
         $this->get('/auth/google/callback')->assertRedirect(route('forms.index'));
 
         $user = $squatter->fresh();
         $this->assertTrue($user->hasVerifiedEmail());
-        $this->assertFalse(\Illuminate\Support\Facades\Hash::check('squatter-pass', $user->password));
+        $this->assertFalse(Hash::check('squatter-pass', $user->password));
         $this->assertNotSame('squat', $user->remember_token);
         $this->assertSame(0, $user->tokens()->count());
-        $this->assertFalse(\Illuminate\Support\Facades\DB::table('sessions')->where('id', 'squat-session')->exists());
+        $this->assertFalse(DB::table('sessions')->where('id', 'squat-session')->exists());
     }
 
     public function test_linking_a_verified_account_keeps_its_password(): void
@@ -94,7 +96,7 @@ class GoogleLoginTest extends TestCase
 
         $this->get('/auth/google/callback');
 
-        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('own-pass', $owner->fresh()->password));
+        $this->assertTrue(Hash::check('own-pass', $owner->fresh()->password));
     }
 
     public function test_a_returning_google_user_is_found_by_google_id_after_an_email_change(): void

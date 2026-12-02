@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\StartForm;
 use App\Mcp\Servers\FormHavenServer;
 use Illuminate\Support\Facades\Route;
 use Laravel\Mcp\Facades\Mcp;
@@ -15,7 +16,7 @@ Route::get('/mcp', fn () => response()->json([
         'header' => 'Authorization: Bearer YOUR_API_KEY',
         'api_key' => route('api-keys'),
         'claude_code' => 'claude mcp add --transport http formhaven '.url('/mcp').' --header "Authorization: Bearer YOUR_API_KEY"',
-        'no_key_yet' => 'POST '.url('/api/v1/start').' reserves a form without an account; its setup_key works here once the site owner activates the form, for '.\App\Actions\StartForm::setupKeyDays().' days.',
+        'no_key_yet' => 'POST '.url('/api/v1/start').' reserves a form without an account; its setup_key works here once the site owner activates the form, for '.StartForm::setupKeyDays().' days.',
         'oauth' => 'Clients that support OAuth sign in with just this URL: metadata at '.url('/.well-known/oauth-protected-resource/mcp').'.',
     ],
     'docs' => url('/llms.txt'),

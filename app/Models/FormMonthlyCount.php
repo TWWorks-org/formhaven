@@ -5,6 +5,7 @@ namespace App\Models;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -33,7 +34,7 @@ class FormMonthlyCount extends Model
     {
         $first = static::where('form_id', $formId)->orderBy('created_at')->value('created_at');
 
-        return $first ? \Illuminate\Support\Carbon::parse($first) : null;
+        return $first ? Carbon::parse($first) : null;
     }
 
     /** The row that marks when counting starts for a new form. */

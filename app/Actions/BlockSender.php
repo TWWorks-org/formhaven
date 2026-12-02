@@ -3,6 +3,8 @@
 namespace App\Actions;
 
 use App\Models\Form;
+use App\Models\FormMonthlyCount;
+use App\Models\MonthlyUsage;
 use App\Models\Submission;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -58,8 +60,8 @@ class BlockSender
     {
         if (! $submission->spam) {
             // Spam is never billed, so it comes off the month's count.
-            \App\Models\MonthlyUsage::add($submission->form->user_id, $submission->created_at, -1);
-            \App\Models\FormMonthlyCount::bump($submission->form_id, $submission->created_at, ['received' => -1, 'spam' => 1]);
+            MonthlyUsage::add($submission->form->user_id, $submission->created_at, -1);
+            FormMonthlyCount::bump($submission->form_id, $submission->created_at, ['received' => -1, 'spam' => 1]);
         }
         $submission->forceFill(['spam' => true, 'spam_reason' => 'marked'])->save();
 
@@ -104,8 +106,8 @@ class BlockSender
     public function unblock(Submission $submission): void
     {
         if ($submission->spam) {
-            \App\Models\MonthlyUsage::add($submission->form->user_id, $submission->created_at, 1);
-            \App\Models\FormMonthlyCount::bump($submission->form_id, $submission->created_at, ['received' => 1, 'spam' => -1]);
+            MonthlyUsage::add($submission->form->user_id, $submission->created_at, 1);
+            FormMonthlyCount::bump($submission->form_id, $submission->created_at, ['received' => 1, 'spam' => -1]);
         }
         $submission->forceFill(['spam' => false, 'spam_reason' => null])->save();
 

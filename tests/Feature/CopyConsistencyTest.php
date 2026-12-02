@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\ContentController;
 use App\Support\Bill;
 use Tests\TestCase;
 
@@ -13,7 +14,7 @@ use Tests\TestCase;
  */
 class CopyConsistencyTest extends TestCase
 {
-    private const PAGES = ['/', '/pricing', '/legal/terms', '/legal/dpa', '/legal/privacy', '/templates', '/templates/withdrawal-form', '/templates/contact-form', '/templates/quote-request-form'];
+    private const PAGES = ['/', '/pricing', '/legal/terms', '/legal/dpa', '/legal/privacy', '/templates'];
 
     private function mainOf(string $html): string
     {
@@ -30,9 +31,10 @@ class CopyConsistencyTest extends TestCase
     private function texts(): array
     {
         $texts = [];
-        $guides = array_map(fn ($s) => "/guides/{$s}", array_keys(\App\Http\Controllers\ContentController::guides()));
-        $alternatives = array_map(fn ($s) => "/alternatives/{$s}", array_keys(\App\Http\Controllers\ContentController::alternatives()));
-        foreach ([...self::PAGES, ...$guides, ...$alternatives] as $path) {
+        $templates = array_map(fn ($s) => "/templates/{$s}", array_keys(ContentController::templates()));
+        $guides = array_map(fn ($s) => "/guides/{$s}", array_keys(ContentController::guides()));
+        $alternatives = array_map(fn ($s) => "/alternatives/{$s}", array_keys(ContentController::alternatives()));
+        foreach ([...self::PAGES, ...$templates, ...$guides, ...$alternatives] as $path) {
             $texts[$path] = $this->mainOf($this->get($path)->assertOk()->getContent());
             $this->assertGreaterThan(200, strlen($texts[$path]), "{$path} has no <main> to check");
         }

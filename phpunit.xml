@@ -40,10 +40,20 @@
         <env name="LEGAL_COUNTRY_EN" value="the Netherlands" force="true"/>
         <env name="LEGAL_COUNTRY_NL" value="Nederland" force="true"/>
         <env name="LEGAL_COUNTRY_DE" value="den Niederlanden" force="true"/>
+        <env name="LEGAL_COUNTRY_FR" value="Pays-Bas" force="true"/>
+        <env name="LEGAL_COUNTRY_ES" value="Países Bajos" force="true"/>
+        <env name="LEGAL_COUNTRY_IT" value="Paesi Bassi" force="true"/>
+        <env name="LEGAL_COUNTRY_PT" value="Países Baixos" force="true"/>
+        <env name="LEGAL_COUNTRY_PL" value="Holandia" force="true"/>
         <env name="LEGAL_HOSTING_PROVIDER" value="Hetzner Online GmbH" force="true"/>
         <env name="LEGAL_HOSTING_PLACE_EN" value="Falkenstein, Germany" force="true"/>
         <env name="LEGAL_HOSTING_PLACE_NL" value="Falkenstein, Duitsland" force="true"/>
         <env name="LEGAL_HOSTING_PLACE_DE" value="Falkenstein, Deutschland" force="true"/>
+        <env name="LEGAL_HOSTING_PLACE_FR" value="Falkenstein, Allemagne" force="true"/>
+        <env name="LEGAL_HOSTING_PLACE_ES" value="Falkenstein, Alemania" force="true"/>
+        <env name="LEGAL_HOSTING_PLACE_IT" value="Falkenstein, Germania" force="true"/>
+        <env name="LEGAL_HOSTING_PLACE_PT" value="Falkenstein, Alemanha" force="true"/>
+        <env name="LEGAL_HOSTING_PLACE_PL" value="Falkenstein, Niemcy" force="true"/>
         <env name="LEGAL_MAILER" value="Cloudflare, Inc." force="true"/>
     </php>
 </phpunit>

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Actions\ReceiveSubmission;
+use App\Console\Commands\SendWeeklyDigest;
 use App\Mail\DeliveryRefused;
 use App\Mail\WeeklyDigest;
 use App\Models\DeliveryFailure;
@@ -122,7 +123,7 @@ class WeeklyDigestTest extends TestCase
         $this->artisan('digest:send --dry-run')->expectsOutputToContain('Would send 3 weekly summaries.');
         Mail::assertNothingQueued();
 
-        $this->assertSame(100, \App\Console\Commands\SendWeeklyDigest::MAX_PER_RUN);
+        $this->assertSame(100, SendWeeklyDigest::MAX_PER_RUN);
     }
 
     public function test_the_counts_match_what_came_in_per_site_and_form(): void
@@ -133,9 +134,13 @@ class WeeklyDigestTest extends TestCase
         $other = Form::factory()->for($user)->create(['name' => 'Booking', 'site_url' => 'https://salon.nl']);
         $at = fn (Form $form, int $days, bool $spam = false) => $form->submissions()->create(['data' => ['m' => 'x'], 'spam' => $spam])->forceFill(['created_at' => now()->subDays($days)])->save();
 
-        $at($contact, 1); $at($contact, 2); $at($contact, 9); $at($contact, 1, true);
+        $at($contact, 1);
+        $at($contact, 2);
+        $at($contact, 9);
+        $at($contact, 1, true);
         $at($quote, 3);
-        $at($other, 10); $at($other, 12);
+        $at($other, 10);
+        $at($other, 12);
         $at($contact, 20);
 
         $figures = (new WeeklyDigest($user))->figures();

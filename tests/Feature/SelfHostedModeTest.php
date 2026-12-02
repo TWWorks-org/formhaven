@@ -12,12 +12,15 @@ use App\Mcp\Tools\CreateFormTool;
 use App\Models\Form;
 use App\Models\MonthlyUsage;
 use App\Models\User;
+use App\Support\DidMyFormSend;
 use App\Support\Mode;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\URL;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as GoogleUser;
 use Livewire\Volt\Volt;
@@ -47,10 +50,20 @@ class SelfHostedModeTest extends TestCase
         'LEGAL_COUNTRY_EN' => '',
         'LEGAL_COUNTRY_NL' => '',
         'LEGAL_COUNTRY_DE' => '',
+        'LEGAL_COUNTRY_FR' => '',
+        'LEGAL_COUNTRY_ES' => '',
+        'LEGAL_COUNTRY_IT' => '',
+        'LEGAL_COUNTRY_PT' => '',
+        'LEGAL_COUNTRY_PL' => '',
         'LEGAL_HOSTING_PROVIDER' => '',
         'LEGAL_HOSTING_PLACE_EN' => '',
         'LEGAL_HOSTING_PLACE_NL' => '',
         'LEGAL_HOSTING_PLACE_DE' => '',
+        'LEGAL_HOSTING_PLACE_FR' => '',
+        'LEGAL_HOSTING_PLACE_ES' => '',
+        'LEGAL_HOSTING_PLACE_IT' => '',
+        'LEGAL_HOSTING_PLACE_PT' => '',
+        'LEGAL_HOSTING_PLACE_PL' => '',
         'LEGAL_MAILER' => '',
         'OWNER_EMAILS' => '',
         'UMAMI_WEBSITE_ID' => '',
@@ -95,7 +108,7 @@ class SelfHostedModeTest extends TestCase
             'services.google.client_id' => null, 'services.google.client_secret' => null,
         ]);
         // The console request was built from the booted APP_URL; point the URL generator at the stranger's.
-        \Illuminate\Support\Facades\URL::forceRootUrl('http://localhost');
+        URL::forceRootUrl('http://localhost');
         $this->assertSame('self_hosted', config('formhaven.mode'), 'FORMHAVEN_MODE must reach the app before it boots');
 
         Mail::fake();
@@ -432,7 +445,7 @@ class SelfHostedModeTest extends TestCase
         $form = Form::factory()->for($user)->create();
         $headers = $this->token($user);
 
-        foreach (['en', 'nl', 'de'] as $lang) {
+        foreach (\App\Support\PrivacyText::LANGUAGES as $lang) {
             $text = $this->getJson("/api/v1/forms/{$form->public_id}/privacy-text?lang={$lang}", $headers)->assertOk();
             $this->assertClean($text->getContent(), "the {$lang} privacy text");
             $this->assertNull($text->json('data.facts.dpa'));
@@ -464,7 +477,17 @@ class SelfHostedModeTest extends TestCase
 
         // An agency that names itself on its own install still does not run DidMyFormSend.
         config(['legal.entity' => 'Example Agency']);
-        $phrases = ['en' => 'DidMyFormSend, a separate monitoring service,', 'nl' => 'DidMyFormSend, een aparte monitoringdienst,', 'de' => 'DidMyFormSend, einem separaten Überwachungsdienst,'];
+        $phrases = [
+            'en' => 'DidMyFormSend, a separate monitoring service,',
+            'nl' => 'DidMyFormSend, een aparte monitoringdienst,',
+            'de' => 'DidMyFormSend, einem separaten Überwachungsdienst,',
+            'fr' => 'DidMyFormSend, un service de surveillance distinct,',
+            'es' => 'DidMyFormSend, un servicio de supervisión independiente,',
+            'it' => 'DidMyFormSend, un servizio di monitoraggio separato,',
+            'pt' => 'DidMyFormSend, um serviço de monitorização separado,',
+            'pl' => 'DidMyFormSend, oddzielną usługę monitorowania,',
+        ];
+        $this->assertSame(\App\Support\PrivacyText::LANGUAGES, array_keys($phrases));
         foreach ($phrases as $lang => $phrase) {
             $text = $this->getJson("/api/v1/forms/{$form->public_id}/privacy-text?lang={$lang}", $headers)->assertOk();
             $this->assertStringContainsString($phrase, $text->json('data.paragraph'));
@@ -477,16 +500,16 @@ class SelfHostedModeTest extends TestCase
         $this->assertStringContainsString('monitor_key', FormHavenServer::instructions());
 
         // The report itself goes out the same way as on the hosted service.
-        \Illuminate\Support\Facades\Http::fake(['didmyformsend.com/*' => \Illuminate\Support\Facades\Http::response(['ok' => true], 202)]);
+        Http::fake(['didmyformsend.com/*' => Http::response(['ok' => true], 202)]);
         $submission = $form->submissions()->create(['data' => ['name' => 'Anna']]);
-        \App\Support\DidMyFormSend::afterMail($submission, true, null, 'smtp');
-        \Illuminate\Support\Facades\Http::assertSent(fn ($r) => $r->url() === 'https://didmyformsend.com/api/v1/heartbeat'
+        DidMyFormSend::afterMail($submission, true, null, 'smtp');
+        Http::assertSent(fn ($r) => $r->url() === 'https://didmyformsend.com/api/v1/heartbeat'
             && $r['result'] === 'sent' && $r['recipients'][0]['masked'] === 'm***@my-agency.example' && $r->hasHeader('Authorization', 'Bearer '.$key));
 
         // Removing it stops everything.
         $this->patchJson("/api/v1/forms/{$form->public_id}", ['monitor_key' => ''], $headers)->assertOk()->assertJsonPath('data.monitor.on', false);
-        \App\Support\DidMyFormSend::afterMail($submission->fresh(), true, null, 'smtp');
-        \Illuminate\Support\Facades\Http::assertSentCount(1);
+        DidMyFormSend::afterMail($submission->fresh(), true, null, 'smtp');
+        Http::assertSentCount(1);
     }
 
     public function test_the_operator_notice_goes_to_the_first_account_when_owner_emails_is_empty(): void

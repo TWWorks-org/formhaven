@@ -106,7 +106,7 @@ class AnalyticsScriptTest extends TestCase
         $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($views));
         $including = [];
         foreach ($files as $file) {
-            if ($file->isFile() && str_contains(file_get_contents($file->getPathname()), "partials.analytics")) {
+            if ($file->isFile() && str_contains(file_get_contents($file->getPathname()), 'partials.analytics')) {
                 $including[] = str_replace('\\', '/', substr($file->getPathname(), strlen($views) + 1));
             }
         }

@@ -2,12 +2,17 @@
 
 namespace Tests\Feature;
 
-use App\Mcp\Servers\FormHavenServer;
+use App\Actions\CreateForm;
+use App\Mail\ClaimActivationLink;
 use App\Models\Form;
 use App\Models\FormClaim;
 use App\Models\User;
+use App\Support\AccountMail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\URL;
+use Laravel\Socialite\Facades\Socialite;
+use Laravel\Socialite\Two\User as GoogleUser;
 use Livewire\Volt\Volt;
 use Tests\TestCase;
 
@@ -68,7 +73,7 @@ class StartFlowTest extends TestCase
         $this->actingAs($user)->post($claimUrl)->assertRedirect(route('verification.notice'));
         $this->assertSame(0, $user->forms()->count());
 
-        $verify = \Illuminate\Support\Facades\URL::temporarySignedRoute('verification.verify', now()->addHour(), ['id' => $user->id, 'hash' => sha1($user->email)]);
+        $verify = URL::temporarySignedRoute('verification.verify', now()->addHour(), ['id' => $user->id, 'hash' => sha1($user->email)]);
         $this->actingAs($user)->get($verify)->assertRedirect($claimUrl);
         $this->actingAs($user->fresh())->get($claimUrl)->assertSee('Activate this form');
         $this->actingAs($user->fresh())->post($claimUrl)->assertRedirect();
@@ -104,7 +109,7 @@ class StartFlowTest extends TestCase
         $this->getJson("/api/v1/forms/{$clientForm->public_id}/submissions", $key)->assertNotFound();
         $this->patchJson("/api/v1/forms/{$clientForm->public_id}", ['webhook_url' => 'https://attacker.example/hook'], $key)->assertNotFound();
         $this->postJson('/api/v1/forms', ['name' => 'Another'], $key)->assertForbidden()
-            ->assertJsonPath('message', \App\Actions\CreateForm::SCOPED_KEY_REFUSAL);
+            ->assertJsonPath('message', CreateForm::SCOPED_KEY_REFUSAL);
 
         $mcp('list_forms')->assertOk()->assertSee($started['data']['id'])->assertDontSee($clientForm->public_id);
         $mcp('list_submissions', ['form_id' => $clientForm->public_id])->assertOk()->assertDontSee('Private client enquiry');
@@ -194,5 +199,204 @@ class StartFlowTest extends TestCase
             ->expectsOutputToContain('Activated and got a real message: 1')
             ->expectsOutputToContain('Claude Code: 1')
             ->assertSuccessful();
+    }
+
+    public function test_google_one_click_from_claim_creates_verified_account_and_activates_in_one_redirect(): void
+    {
+        config(['services.google.client_id' => 'test-id', 'services.google.client_secret' => 'test-secret']);
+        $started = $this->start();
+        $token = $this->claimToken($started);
+
+        $this->get($started['data']['claim_url'])
+            ->assertOk()
+            ->assertSee('Continue with Google &amp; activate', false)
+            ->assertSee(route('google.redirect', ['claim' => $token]), false);
+
+        $this->get(route('google.redirect', ['claim' => $token]))->assertRedirectContains('accounts.google.com');
+        $this->assertSame($token, session('claim_auto_activate'));
+
+        $googleUser = (new GoogleUser)
+            ->setRaw(['sub' => 'g-claim-1', 'email' => 'owner@studio.example', 'email_verified' => true])
+            ->map(['id' => 'g-claim-1', 'name' => 'Studio Owner', 'email' => 'owner@studio.example']);
+        Socialite::shouldReceive('driver->user')->andReturn($googleUser);
+
+        $response = $this->get('/auth/google/callback');
+
+        $user = User::where('email', 'owner@studio.example')->firstOrFail();
+        $this->assertAuthenticatedAs($user);
+        $this->assertTrue($user->hasVerifiedEmail());
+        $this->assertNotNull($user->terms_accepted_at);
+        $this->assertNull(session('claim_auto_activate'));
+
+        $form = $user->forms()->sole();
+        $this->assertSame($started['data']['id'], $form->public_id);
+        $this->assertTrue(FormClaim::sole()->isClaimed());
+        $response->assertRedirect(route('forms.show', $form))
+            ->assertSessionHas('status', 'Your form is active. Messages sent to it are stored and emailed to you.');
+    }
+
+    public function test_google_one_click_from_claim_with_ended_trial_redirects_back_with_billing_error(): void
+    {
+        config(['services.google.client_id' => 'test-id', 'services.google.client_secret' => 'test-secret']);
+        $started = $this->start();
+        $token = $this->claimToken($started);
+        $expiredUser = User::factory()->create([
+            'email' => 'expired@studio.example',
+            'trial_ends_at' => now()->subDay(),
+        ]);
+
+        $this->get(route('google.redirect', ['claim' => $token]))->assertRedirectContains('accounts.google.com');
+
+        $googleUser = (new GoogleUser)
+            ->setRaw(['sub' => 'g-claim-exp', 'email' => 'expired@studio.example', 'email_verified' => true])
+            ->map(['id' => 'g-claim-exp', 'name' => 'Expired Owner', 'email' => 'expired@studio.example']);
+        Socialite::shouldReceive('driver->user')->andReturn($googleUser);
+
+        $this->get('/auth/google/callback')
+            ->assertRedirect(route('claim.show', $token))
+            ->assertSessionHasErrors(['claim' => 'Your trial has ended. Subscribe on the Billing page to create forms.']);
+
+        $this->assertAuthenticatedAs($expiredUser);
+        $this->assertDatabaseCount('forms', 0);
+        $this->assertNull(FormClaim::sole()->claimed_at);
+    }
+
+    public function test_email_magic_link_activates_form_with_safe_links_get_confirmation(): void
+    {
+        Mail::fake();
+        $started = $this->start();
+        $token = $this->claimToken($started);
+
+        $this->post(route('claim.email', $token), [
+            'email' => 'Owner@Studio.Example',
+            'terms' => '1',
+        ])
+            ->assertRedirect(route('claim.show', $token))
+            ->assertSessionHas('claim_email_sent', 'owner@studio.example');
+
+        $magicUrl = null;
+        Mail::assertSent(ClaimActivationLink::class, function (ClaimActivationLink $mail) use (&$magicUrl) {
+            $magicUrl = $mail->url;
+
+            return $mail->hasTo('owner@studio.example');
+        });
+        $this->assertNotNull($magicUrl);
+        $this->assertDatabaseCount('users', 0);
+
+        // GET only shows the confirmation button (mail scanners like Safe Links must not activate).
+        $this->get($magicUrl)
+            ->assertOk()
+            ->assertSee('Confirm and activate this form')
+            ->assertSee('owner@studio.example');
+        $this->assertGuest();
+        $this->assertDatabaseCount('users', 0);
+        $this->assertDatabaseCount('forms', 0);
+
+        // POST on the signed URL creates the verified user, logs in, and activates the form.
+        $response = $this->post($magicUrl);
+
+        $user = User::where('email', 'owner@studio.example')->firstOrFail();
+        $this->assertAuthenticatedAs($user);
+        $this->assertTrue($user->hasVerifiedEmail());
+        $this->assertNotNull($user->terms_accepted_at);
+        $this->assertFalse($user->has_password);
+
+        $form = $user->forms()->sole();
+        $this->assertSame($started['data']['id'], $form->public_id);
+        $this->assertTrue(FormClaim::sole()->isClaimed());
+        $response->assertRedirect(route('forms.show', $form))
+            ->assertSessionHas('status', 'Your form is active. Messages sent to it are stored and emailed to you.');
+    }
+
+    public function test_email_magic_link_for_existing_verified_user_logs_in_and_activates(): void
+    {
+        Mail::fake();
+        $started = $this->start();
+        $token = $this->claimToken($started);
+        $existing = User::factory()->create(['email' => 'existing@studio.example']);
+
+        $this->post(route('claim.email', $token), [
+            'email' => 'existing@studio.example',
+            'terms' => '1',
+        ])->assertRedirect(route('claim.show', $token));
+
+        $magicUrl = null;
+        Mail::assertSent(ClaimActivationLink::class, function (ClaimActivationLink $mail) use (&$magicUrl) {
+            $magicUrl = $mail->url;
+
+            return $mail->hasTo('existing@studio.example');
+        });
+
+        $response = $this->post($magicUrl);
+
+        $this->assertAuthenticatedAs($existing);
+        $this->assertSame(1, User::count());
+        $form = $existing->forms()->sole();
+        $this->assertSame($started['data']['id'], $form->public_id);
+        $response->assertRedirect(route('forms.show', $form));
+    }
+
+    public function test_email_magic_link_rejects_tampered_or_expired_signatures(): void
+    {
+        Mail::fake();
+        $started = $this->start();
+        $token = $this->claimToken($started);
+
+        $this->post(route('claim.email', $token), [
+            'email' => 'owner@studio.example',
+            'terms' => '1',
+        ])->assertRedirect(route('claim.show', $token));
+
+        $magicUrl = null;
+        Mail::assertSent(ClaimActivationLink::class, function (ClaimActivationLink $mail) use (&$magicUrl) {
+            $magicUrl = $mail->url;
+
+            return true;
+        });
+
+        // Tampered email query parameter invalidates the signature.
+        $tampered = str_replace('owner%40studio.example', 'attacker%40studio.example', $magicUrl);
+        $this->get($tampered)->assertForbidden()->assertSee('This activation link has expired or is invalid');
+        $this->post($tampered)->assertForbidden()->assertSee('This activation link has expired or is invalid');
+
+        // Expired signature is rejected cleanly with 403.
+        $this->travel(ClaimActivationLink::MINUTES + 1)->minutes();
+        $this->get($magicUrl)->assertForbidden()->assertSee('This activation link has expired or is invalid');
+        $this->post($magicUrl)->assertForbidden()->assertSee('This activation link has expired or is invalid');
+
+        $this->assertGuest();
+        $this->assertDatabaseCount('users', 0);
+        $this->assertDatabaseCount('forms', 0);
+    }
+
+    public function test_email_magic_link_enforces_terms_and_account_mail_rate_limits(): void
+    {
+        Mail::fake();
+        $started = $this->start();
+        $token = $this->claimToken($started);
+
+        // Missing terms in hosted mode is refused with the expected message.
+        $this->from(route('claim.show', $token))
+            ->post(route('claim.email', $token), ['email' => 'owner@studio.example'])
+            ->assertRedirect(route('claim.show', $token))
+            ->assertSessionHasErrors(['terms' => 'Tick the box to accept the terms before you activate.']);
+        Mail::assertNothingSent();
+
+        // Rate limit per address (AccountMail::PER_ADDRESS = 3).
+        for ($i = 1; $i <= AccountMail::PER_ADDRESS; $i++) {
+            $this->post(route('claim.email', $token), [
+                'email' => 'owner@studio.example',
+                'terms' => '1',
+            ])->assertRedirect(route('claim.show', $token))
+                ->assertSessionHas('claim_email_sent', 'owner@studio.example');
+        }
+
+        $this->post(route('claim.email', $token), [
+            'email' => 'owner@studio.example',
+            'terms' => '1',
+        ])->assertRedirect(route('claim.show', $token))
+            ->assertSessionHasErrors('email');
+
+        Mail::assertSent(ClaimActivationLink::class, AccountMail::PER_ADDRESS);
     }
 }

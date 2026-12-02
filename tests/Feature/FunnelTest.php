@@ -2,12 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Actions\CreateForm;
 use App\Mail\SubmissionReceived;
 use App\Models\Form;
+use App\Models\FormRecipient;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\URL;
 use Livewire\Volt\Volt;
 use Tests\TestCase;
 
@@ -188,7 +189,7 @@ class FunnelTest extends TestCase
             ->set('site_url', 'https://www.yoga-delft.nl')->call('saveSettings')->assertHasNoErrors();
         $this->assertSame('https://www.yoga-delft.nl', $form->fresh()->site_url);
 
-        $this->assertArrayHasKey('site_url', \App\Actions\CreateForm::RULES);
+        $this->assertArrayHasKey('site_url', CreateForm::RULES);
     }
 
     public function test_a_template_page_builds_its_code_from_its_own_fields(): void
@@ -215,7 +216,7 @@ class FunnelTest extends TestCase
             ->assertSee(route('guides.show', 'send-form-submissions-to-multiple-emails'), false)
             ->assertSee(route('guides.show', 'contact-form-privacy-policy'), false)
             ->assertSee(route('pricing'), false)
-            ->assertSee('up to '.\App\Models\FormRecipient::MAX_PER_FORM.' addresses besides yours')
+            ->assertSee('up to '.FormRecipient::MAX_PER_FORM.' addresses besides yours')
             ->getContent();
 
         foreach (['name', 'email', 'phone', 'company', 'service', 'budget', 'timeline', 'details', '_gotcha', '_subject', '_next'] as $field) {
@@ -226,6 +227,22 @@ class FunnelTest extends TestCase
         // We store text fields only, so the template must never offer an upload.
         $this->assertStringNotContainsString('type=&quot;file&quot;', $html);
         $this->get('/templates/contact-form')->assertOk()->assertDontSee('name=&quot;budget&quot;', false);
+    }
+
+    public function test_the_feedback_template_keeps_email_optional_and_links_setup_pages(): void
+    {
+        $html = $this->get('/templates/feedback-form')->assertOk()
+            ->assertSee('HTML feedback form that works without a server')
+            ->assertSee(route('guides.show', 'send-form-submissions-to-multiple-emails'), false)
+            ->assertSee(route('guides.show', 'contact-form-privacy-policy'), false)
+            ->assertSee(route('pricing'), false)
+            ->getContent();
+
+        foreach (['rating', 'topic', 'message', 'page_or_order', 'email', '_gotcha', '_subject', '_next'] as $field) {
+            $this->assertStringContainsString('name=&quot;'.$field.'&quot;', $html, "code is missing {$field}");
+        }
+        $this->assertStringContainsString('&lt;input type=&quot;email&quot; name=&quot;email&quot;&gt;', $html);
+        $this->assertStringNotContainsString('type=&quot;file&quot;', $html);
     }
 
     public function test_the_comparison_page_quotes_our_price_from_config_and_cites_its_sources(): void
@@ -249,6 +266,11 @@ class FunnelTest extends TestCase
         $this->get('/alternatives/formcarry')->assertOk()
             ->assertSee('€7.50 a month on up to 5 forms')
             ->assertSee('You need about 10,000 submissions a month: €7.50 a month against $99');
+        $this->get('/alternatives/netlify-forms')->assertOk()
+            ->assertSee('€5 a month, or €50 a year (5,000 submissions a month, on up to 5 forms)')
+            ->assertSee('Stay with Netlify Forms if')
+            ->assertSee('https://docs.netlify.com/manage/forms/usage-and-billing/', false)
+            ->assertSee('2 December 2026');
 
         config(['billing.per_form.monthly_eur' => 2, 'billing.per_form.yearly_eur' => 20, 'billing.per_form.extra_eur' => 2]);
         $this->get('/alternatives/formspree')->assertSee('€20 a month on up to 5 forms (5,000 submissions included, the next 5,000 at €2 per 1,000)');
@@ -277,7 +299,7 @@ class FunnelTest extends TestCase
         $xml = file_get_contents(public_path('sitemap.xml'));
         unlink(public_path('sitemap.xml')); // deploy generates the real one
 
-        foreach (['/pricing', '/legal/privacy', '/legal/terms', '/legal/dpa', '/legal/subprocessors', '/templates', '/templates/withdrawal-form', '/templates/contact-form', '/templates/quote-request-form', '/alternatives/formspree'] as $path) {
+        foreach (['/pricing', '/legal/privacy', '/legal/terms', '/legal/dpa', '/legal/subprocessors', '/templates', '/templates/withdrawal-form', '/templates/contact-form', '/templates/quote-request-form', '/templates/feedback-form', '/alternatives/formspree', '/alternatives/netlify-forms', '/guides/html-form-mailto'] as $path) {
             $this->assertStringContainsString(url($path).'</loc>', $xml);
         }
     }

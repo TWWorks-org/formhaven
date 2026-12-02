@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Actions\DeleteForm;
 use App\Jobs\SyncFormQuantity;
 use App\Mcp\Servers\FormHavenServer;
 use App\Mcp\Tools\DeleteFormTool;
@@ -125,7 +126,7 @@ class DeleteFormTest extends TestCase
             ->assertJsonPath('message', 'This key belongs to one form and cannot delete it. Use an API key from the dashboard.');
 
         $form = Form::where('public_id', $started['data']['id'])->sole();
-        app(\App\Actions\DeleteForm::class)->handle($form, 'Contact form on example.nl');
+        app(DeleteForm::class)->handle($form, 'Contact form on example.nl');
         $this->assertSame(0, FormClaim::where('public_id', $started['data']['id'])->count());
     }
 }
