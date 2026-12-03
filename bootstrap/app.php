@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\NegotiateMarkdown;
 use App\Http\Middleware\NoindexNonProduction;
 use App\Http\Middleware\TrustCloudflare;
 use App\Support\ExpiredSetupKey;
@@ -20,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Read the visitor's real IP from CF-Connecting-IP before rate limiters or loggers run.
         $middleware->prepend(TrustCloudflare::class);
         $middleware->append(NoindexNonProduction::class);
+        $middleware->append(NegotiateMarkdown::class);
         // Form endpoints receive posts from other people's sites, so there is no CSRF token.
         // Stripe signs its webhooks instead.
         $middleware->validateCsrfTokens(except: ['f/*', 'stripe/*']);

@@ -7,8 +7,8 @@ These companies process personal data for FormHaven. We announce new or replaced
 | Company | What they do for us | Data | Where |
 |---|---|---|---|
 | Hetzner Online GmbH | The server where the app and database run | All account data and submissions | Germany (Falkenstein) |
-| Cloudflare, Inc. (Email Service) | Sends submission and account emails | Recipient's email address and the email content, including submitted fields | Global network. EU-US Data Privacy Framework and Standard Contractual Clauses |
-| Cloudflare, Inc. | DNS, TLS and protection against attacks. Requests, including form submissions, pass through its network in transit | IP addresses, request contents in transit | Global network. EU-US Data Privacy Framework and Standard Contractual Clauses |
+| Scaleway SAS (Transactional Email) | Sends submission and account emails | Recipient's email address and the email content, including submitted fields | France (Paris, EU) |
+| BunnyWay d.o.o. (bunny.net) | Reverse proxy, TLS and protection against attacks. Requests, including form submissions, pass through its European network in transit | IP addresses, request contents in transit | EU (European routing zone only; company registered in Slovenia) |
 | Stripe Payments Europe, Ltd. | Payments for your subscription | Account holder's billing details, never form submissions | EU, with transfers under Standard Contractual Clauses |
 
 Used only when you turn it on for a form, by saving a DidMyFormSend key on it. It starts when you save the key, not after a 30-day announcement:

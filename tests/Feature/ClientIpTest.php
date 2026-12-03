@@ -53,6 +53,20 @@ class ClientIpTest extends TestCase
         $this->viaCloudflare('2001:db8::42')->assertOk()->assertSeeText('2001:db8::42|');
     }
 
+    public function test_the_app_sees_the_address_bunny_sent_in_x_real_ip(): void
+    {
+        $this->withServerVariables([
+            'REMOTE_ADDR' => '89.187.188.227',
+            'HTTP_X_REAL_IP' => '198.51.100.42',
+            'HTTP_X_FORWARDED_FOR' => '6.6.6.6',
+        ])->get('/_test/ip')->assertOk()->assertSeeText('198.51.100.42|'.$this->host());
+
+        $this->withServerVariables([
+            'REMOTE_ADDR' => '89.187.188.227',
+            'HTTP_X_REAL_IP' => '2001:db8::99',
+        ])->get('/_test/ip')->assertOk()->assertSeeText('2001:db8::99|');
+    }
+
     public function test_a_forged_forwarded_for_header_is_ignored(): void
     {
         $this->viaCloudflare('203.0.113.8', forged: '6.6.6.6')

@@ -52,7 +52,7 @@ You can take everything with you and leave at any time, without switching charge
 
 ## Where your data is
 
-Your forms and submissions are stored on servers of Hetzner Online GmbH in Germany, under EU and German law. FormHaven itself is run from the Netherlands under Dutch law. Requests and emails pass through Cloudflare, a US company, under the transfer safeguards set out in the [data processing agreement](/legal/dpa). We hand data to an authority only when Dutch or EU law obliges us to, and tell you unless the law forbids it. The companies involved are on our [subprocessor list](/legal/subprocessors).
+Your forms and submissions are stored on servers of Hetzner Online GmbH in Germany, under EU and German law. FormHaven itself is run from the Netherlands under Dutch law. Requests pass through BunnyWay d.o.o. (bunny.net, Slovenia, European routing only) and emails are sent through Scaleway SAS (Paris, France). Form submissions do not leave the EU. We hand data to an authority only when Dutch or EU law obliges us to, and tell you unless the law forbids it. The companies involved are on our [subprocessor list](/legal/subprocessors).
 
 ## Ending
 

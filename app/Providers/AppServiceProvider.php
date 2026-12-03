@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Listeners\RecordStripeCancellationFeedback;
 use App\Mail\CloudflareTransport;
+use App\Mail\ScalewayTransport;
 use App\Session\DatabaseSessionHandler;
 use App\Support\Mode;
 use App\Support\SecurityLog;
@@ -66,6 +67,18 @@ class AppServiceProvider extends ServiceProvider
             }
 
             return new CloudflareTransport($account, $token);
+        });
+
+        Mail::extend('scaleway', function () {
+            $projectId = trim((string) config('services.scaleway_tem.project_id'));
+            $secretKey = trim((string) config('services.scaleway_tem.secret_key'));
+            $region = trim((string) config('services.scaleway_tem.region', 'fr-par')) ?: 'fr-par';
+
+            if ($projectId === '' || $secretKey === '') {
+                throw new \RuntimeException('The scaleway mailer needs SCALEWAY_PROJECT_ID and SCALEWAY_SECRET_KEY.');
+            }
+
+            return new ScalewayTransport($projectId, $secretKey, $region);
         });
 
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute(60)

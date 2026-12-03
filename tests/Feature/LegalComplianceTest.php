@@ -442,11 +442,19 @@ class LegalComplianceTest extends TestCase
     {
         // Backblaze and R2 were listed while no backup ran (found 2026-10-29). Add a provider
         // here only together with the backup job that uses it.
-        foreach (['dpa', 'subprocessors', 'privacy'] as $page) {
+        foreach (['dpa', 'subprocessors', 'privacy', 'terms'] as $page) {
             $text = $this->get("/legal/{$page}")->getContent();
+            preg_match('#<main\b[^>]*>(.*)</main>#s', $text, $m);
+            $main = $m[1] ?? $text;
             $this->assertStringNotContainsString('Backblaze', $text, "{$page} names Backblaze");
             $this->assertStringNotContainsString('R2', $text, "{$page} names R2");
+            $this->assertStringNotContainsString('Cloudflare', $main, "{$page} still names Cloudflare");
         }
+
+        $subprocessors = $this->get('/legal/subprocessors')->getContent();
+        $this->assertStringContainsString(config('legal.hosting.provider'), $subprocessors);
+        $this->assertStringContainsString('Scaleway SAS', $subprocessors);
+        $this->assertStringContainsString('BunnyWay d.o.o.', $subprocessors);
     }
 
     public function test_the_documents_state_how_long_the_nightly_copies_are_kept(): void

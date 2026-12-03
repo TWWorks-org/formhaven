@@ -29,6 +29,12 @@ return [
         'token' => env('CLOUDFLARE_EMAIL_TOKEN'),
     ],
 
+    'scaleway_tem' => [
+        'project_id' => env('SCALEWAY_PROJECT_ID'),
+        'secret_key' => env('SCALEWAY_SECRET_KEY'),
+        'region' => env('SCALEWAY_TEM_REGION', 'fr-par'),
+    ],
+
     'resend' => [
         'key' => env('RESEND_KEY'),
     ],

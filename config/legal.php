@@ -15,7 +15,7 @@ return [
     // Support inbox shown on public pages, in security.txt and in delivery-problem advice.
     // Set on the server; an install without it uses its sending address.
     'support_email' => env('SUPPORT_EMAIL') ?: env('MAIL_FROM_ADDRESS', 'hello@example.com'),
-    'updated' => '2026-11-29',
+    'updated' => '2026-12-03',
     // Where the business is run from and where submissions are stored. The privacy text each form
     // generates reads these; a test keeps them equal to resources/legal/dpa.md and subprocessors.md.
     // The other language values fall back to the English one. The storage country in copy

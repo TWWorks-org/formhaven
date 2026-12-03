@@ -38,7 +38,7 @@ We do not sell personal data, show ads or use tracking cookies. We only set the 
 
 ## Who processes it for us
 
-See the [subprocessor list](/legal/subprocessors). Data is stored in the EU. Cloudflare, which carries requests and emails through its global network, is a US company. Transfers to it rely on the EU-US Data Privacy Framework, under which Cloudflare is certified, and on the European Commission's Standard Contractual Clauses.
+See the [subprocessor list](/legal/subprocessors). Account data and form submissions are stored and processed in the EU: hosting runs at Hetzner Online GmbH in Germany, requests pass through BunnyWay d.o.o. (bunny.net, Slovenia, European routing only) and emails are sent through Scaleway SAS in Paris, France. Billing details for paid subscriptions are handled by Stripe Payments Europe, Ltd. (EU, with transfers under Standard Contractual Clauses); Stripe never receives form submissions.
 
 If you save a DidMyFormSend key on a form, FormHaven tells didmyformsend.com, also run by :entity, after each notification email whether the mail was accepted or refused, the mail service's name and failure kind, the time, and each notification address cut to its first character and domain plus a SHA-256 hash of the full address. A hash of an email address is still personal data. Nothing a visitor wrote is sent. Remove the key to stop.
 

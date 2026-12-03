@@ -117,7 +117,7 @@ final class Umami
             'url' => 'https://'.self::domain().'/'.ltrim($path, '/'),
             'name' => $name,
             'data' => $clean ?: null,
-            'ip' => $request->header('CF-Connecting-IP') ?: $request->ip(),
+            'ip' => $request->header('X-Real-IP') ?: $request->header('CF-Connecting-IP') ?: $request->ip(),
             'userAgent' => $userAgent,
             'language' => $request->getPreferredLanguage() ?: null,
         ], fn ($v) => $v !== null);

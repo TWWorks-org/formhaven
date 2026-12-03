@@ -58,7 +58,7 @@ A service listed separately as used only when you switch it on is your choice pe
 
 ## 8. Transfers outside the EU
 
-We store submissions in the EU. Where a subprocessor processes data outside the European Economic Area (Cloudflare, when it carries requests and emails through its global network), the transfer relies on the EU-US Data Privacy Framework, under which Cloudflare is certified, and on the European Commission's Standard Contractual Clauses in Cloudflare's data processing addendum. We make no other transfers.
+We store and process form submissions entirely in the EU. Hosting (Hetzner Online GmbH in Germany), network transit (BunnyWay d.o.o., registered in Slovenia, configured to European routing only) and transactional email (Scaleway SAS in Paris, France) are all EU companies processing form data inside the European Economic Area. We do not transfer form submissions outside the EU.
 
 ## 9. Liability
 
@@ -74,10 +74,10 @@ These are the measures in place. We may change them, but never to a lower level 
 
 | Area | Measure |
 |---|---|
-| Encryption in transit | Every connection to :site uses TLS through Cloudflare, and traffic from Cloudflare to our server is encrypted again. Emails are sent over Cloudflare's API with TLS. |
+| Encryption in transit | Every connection to :site uses TLS through bunny.net (EU routing), and traffic from bunny.net to our server in Germany is encrypted again. Emails are sent over Scaleway's API in Paris with TLS. |
 | Hosting | A virtual server at Hetzner in Falkenstein, Germany, in an ISO 27001 certified data centre. It runs only services of the same owner, each with its own database. |
 | Server access | Only the owner of FormHaven has access to production. Logins use SSH keys only, password and root logins are switched off, and administration runs over a private network (Tailscale). |
-| Network | The web server accepts traffic only through Cloudflare, which filters attacks before they reach us. |
+| Network | The web server accepts HTTPS traffic only through our reverse proxy (bunny.net), which filters attacks before they reach us. |
 | Updates | Security updates for the operating system install automatically every day. |
 | Application | Passwords are stored as bcrypt hashes. Each account sees only its own forms, enforced on every request. API keys can be revoked by their owner. Logins and form addresses are rate limited. |
 | Data minimisation | Visitor IP addresses are stored only as a keyed hash. Forms can be set to keep no submissions at all. Each form deletes its submissions after the retention period its owner sets. |

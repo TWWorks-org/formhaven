@@ -7,15 +7,11 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Make $request->ip() the visitor's address rather than Cloudflare's.
+ * Make $request->ip() the visitor's address rather than the reverse proxy's.
  *
- * Why CF-Connecting-IP and not TrustProxies: Cloudflare appends the connecting
- * address to any X-Forwarded-For the client sent rather than replacing it, and
- * Symfony returns the leftmost untrusted entry when every proxy is trusted.
- * A visitor who sent `X-Forwarded-For: 1.2.3.4` would therefore be believed,
- * bypassing per-IP rate limits. CF-Connecting-IP has no chain: Cloudflare
- * overwrites it on every proxied request, so a client cannot forge it when the
- * origin firewall accepts traffic from Cloudflare's ranges only.
+ * Reads the single-IP header set by our reverse proxy (X-Real-IP from bunny.net,
+ * or CF-Connecting-IP when running behind Cloudflare) and ignores client-supplied
+ * X-Forwarded-For chains so a visitor cannot spoof per-IP rate limits.
  *
  * Trusting the header only when it parses as a valid IP leaves direct local
  * requests and tests unchanged.
@@ -24,14 +20,19 @@ class TrustCloudflare
 {
     public const HEADER = 'CF-Connecting-IP';
 
+    public const BUNNY_HEADER = 'X-Real-IP';
+
     public function handle(Request $request, Closure $next): Response
     {
-        $client = $request->headers->get(self::HEADER);
+        foreach ([self::BUNNY_HEADER, self::HEADER] as $header) {
+            $client = $request->headers->get($header);
 
-        if (is_string($client) && filter_var($client, FILTER_VALIDATE_IP) !== false) {
-            // Set REMOTE_ADDR rather than a Laravel-only accessor so $request->ip(),
-            // rate limiters, and server-bag readers all see the same address.
-            $request->server->set('REMOTE_ADDR', $client);
+            if (is_string($client) && filter_var($client, FILTER_VALIDATE_IP) !== false) {
+                // Set REMOTE_ADDR rather than a Laravel-only accessor so $request->ip(),
+                // rate limiters, and server-bag readers all see the same address.
+                $request->server->set('REMOTE_ADDR', $client);
+                break;
+            }
         }
 
         return $next($request);
